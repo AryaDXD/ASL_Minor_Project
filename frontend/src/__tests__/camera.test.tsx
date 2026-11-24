@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { renderToString } from 'react-dom/server';
 import { CameraFeed } from '../components/CameraFeed';
+import { DeviceSelector } from '../components/DeviceSelector';
 
 // Mock MediaStream and Track for Node environment
 class MockMediaStreamTrack {
@@ -102,5 +103,88 @@ describe('CameraFeed Component', () => {
     }
 
     expect(mockVideoEl.srcObject).toBe(mockStream);
+  });
+});
+
+describe('DeviceSelector Component', () => {
+  const createMockDevice = (deviceId: string, label: string): MediaDeviceInfo => ({
+    deviceId,
+    groupId: 'group-1',
+    kind: 'videoinput',
+    label,
+    toJSON: () => ({}),
+  });
+
+  it('renders a select dropdown with enumerated camera devices', () => {
+    const devices = [
+      createMockDevice('dev-1', 'Logitech C920 HD Pro'),
+      createMockDevice('dev-2', 'Integrated Webcam'),
+    ];
+    const onSelect = vi.fn();
+
+    const html = renderToString(
+      <DeviceSelector
+        devices={devices}
+        selectedDeviceId="dev-1"
+        onSelectDevice={onSelect}
+      />
+    );
+
+    expect(html).toContain('<select');
+    expect(html).toContain('value="dev-1"');
+    expect(html).toContain('Logitech C920 HD Pro');
+    expect(html).toContain('Integrated Webcam');
+  });
+
+  it('falls back to "Camera {N}" when device labels are empty prior to permission grant', () => {
+    const devices = [
+      createMockDevice('dev-1', ''),
+      createMockDevice('dev-2', '   '),
+    ];
+    const onSelect = vi.fn();
+
+    const html = renderToString(
+      <DeviceSelector
+        devices={devices}
+        selectedDeviceId="dev-1"
+        onSelectDevice={onSelect}
+      />
+    );
+
+    expect(html).toContain('Camera 1');
+    expect(html).toContain('Camera 2');
+  });
+
+  it('renders disabled fallback option when device list is empty', () => {
+    const onSelect = vi.fn();
+
+    const html = renderToString(
+      <DeviceSelector
+        devices={[]}
+        selectedDeviceId={null}
+        onSelectDevice={onSelect}
+      />
+    );
+
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('No video devices detected');
+  });
+
+  it('sanitizes malicious XSS payload in device label strings without DOM execution (T-01-04)', () => {
+    const maliciousPayload = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
+    const devices = [createMockDevice('dev-evil', maliciousPayload)];
+    const onSelect = vi.fn();
+
+    const html = renderToString(
+      <DeviceSelector
+        devices={devices}
+        selectedDeviceId="dev-evil"
+        onSelectDevice={onSelect}
+      />
+    );
+
+    // Assert that raw script tag is NOT in the output, but HTML-escaped entity is
+    expect(html).not.toContain('<script>alert');
+    expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
   });
 });

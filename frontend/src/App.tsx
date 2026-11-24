@@ -2,15 +2,18 @@ import React, { useState } from 'react';
 import { Camera, CameraOff, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { useWebcam } from './hooks/useWebcam';
 import { CameraFeed } from './components/CameraFeed';
+import { DeviceSelector } from './components/DeviceSelector';
 
 export const App: React.FC = () => {
   const {
     stream,
     videoRef,
     cameraStatus,
+    devices,
     selectedDeviceId,
     startCamera,
     stopCamera,
+    switchDevice,
   } = useWebcam({ autoStart: true });
 
   const [isMirrored, setIsMirrored] = useState(true);
@@ -105,6 +108,16 @@ export const App: React.FC = () => {
               videoRef={videoRef}
               isMirrored={isMirrored}
               className="w-full aspect-[4/3] max-w-xl"
+            />
+          </div>
+
+          {/* Camera Device Selector & Hardware Controls (CAM-02) */}
+          <div className="flex items-center justify-between px-2 pt-1">
+            <DeviceSelector
+              devices={devices}
+              selectedDeviceId={selectedDeviceId}
+              onSelectDevice={switchDevice}
+              disabled={cameraStatus === 'requesting'}
             />
           </div>
         </section>
