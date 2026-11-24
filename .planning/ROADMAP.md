@@ -10,7 +10,7 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Camera Ingestion, Landmark Perception & Normalization Pipeline** - Horizontal mirrored video capture, client-side 21 3D hand tracking, zero-streaming privacy enforcement, and deterministic normalization with cross-language parity
+- [x] **Phase 1: Camera Ingestion, Landmark Perception & Normalization Pipeline** - Horizontal mirrored video capture, client-side 21 3D hand tracking, zero-streaming privacy enforcement, and deterministic normalization with cross-language parity (completed 2026-11-24)
 - [ ] **Phase 2: Static Alphabet Modeling & CPU Browser Inference** - PyTorch training, ONNX Opset 17 export, and real-time WASM CPU inference for 24 static letters with idle rejection
 - [ ] **Phase 3: Stateful Fingerspelling Buffer & Dynamic Letter Recognition** - Sliding-window voting decoder, refractory debouncing, buffer editing controls, and temporal modeling for J and Z
 - [ ] **Phase 4: Isolated Vocabulary Recognition** - Bounded clip recognition for WLASL100 core vocabulary using Push-to-Sign boundary controls and out-of-vocabulary rejection
@@ -29,7 +29,7 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
   2. User can toggle a visual skeleton canvas overlay on top of the webcam feed showing 21 3D joint landmarks per hand tracking movements smoothly in real time.
   3. Raw camera frames stay confined to local browser memory and are garbage collected immediately without transmitting video to any external service.
   4. Automated test suite asserts mathematical normalization parity (< 1e-4 float tolerance) between Python training pipelines and TypeScript browser code for wrist translation and rigid palm bone scaling.
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -109,7 +109,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 3/3 | In Progress | - |
+| 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 3/3 | Complete    | 2026-11-24 |
 | 2. Static Alphabet Modeling & CPU Browser Inference | 0/TBD | Not started | - |
 | 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 0/TBD | Not started | - |
 | 4. Isolated Vocabulary Recognition | 0/TBD | Not started | - |

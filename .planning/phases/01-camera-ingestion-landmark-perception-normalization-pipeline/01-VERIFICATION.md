@@ -37,7 +37,7 @@ covered_files:
   - src/asl/features/normalization.py
   - tests/fixtures/normalization_golden.json
   - tests/test_normalization_parity.py
-covered_digest: "v4:sha256:5ca3ea0c0cf5635139454e18be2f6f654f7bcb5e15e7147c3abda73e1300e255"
+covered_digest: "v4:sha256:135ec9aa84b80d22b7640537ca30ef5811ea6f0d2c32c0c8d4230d7d309041dd"
 behavior_unverified: 0
 overrides_applied: 0
 human_verification:
