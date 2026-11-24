@@ -1,7 +1,20 @@
-import React, { useState } from 'react';
-import { Camera, CameraOff, ShieldCheck, Eye, EyeOff, FlipHorizontal } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import {
+  Camera,
+  CameraOff,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  FlipHorizontal,
+  ChevronDown,
+  ChevronRight,
+  Activity,
+  CheckCircle2,
+  Circle,
+} from 'lucide-react';
 import { useWebcam } from './hooks/useWebcam';
-import { useHandLandmarker } from './hooks/useHandLandmarker';
+import { useHandLandmarker, toHandDetections } from './hooks/useHandLandmarker';
+import { normalizeFrame, computePalmDistance } from './features/normalization';
 import { CameraFeed } from './components/CameraFeed';
 import { DeviceSelector } from './components/DeviceSelector';
 import { StatusAlerts } from './components/StatusAlerts';
@@ -23,6 +36,7 @@ export const App: React.FC = () => {
 
   const [isMirrored, setIsMirrored] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
 
   // Client-side MediaPipe landmark perception hook (LND-01)
   const {
@@ -32,6 +46,46 @@ export const App: React.FC = () => {
   } = useHandLandmarker(videoRef, {
     enabled: cameraStatus === 'active',
   });
+
+  // Transform raw MediaPipe detections into structured HandDetection array
+  const handDetections = useMemo(() => {
+    return toHandDetections(detectionResult);
+  }, [detectionResult]);
+
+  // Feed live landmarks into deterministic 128-float normalization pipeline (LND-03, DEP-03)
+  const normalizedTensor = useMemo(() => {
+    return normalizeFrame(handDetections);
+  }, [handDetections]);
+
+  // Presence flags at index 63 (Left Hand) and 127 (Right Hand) per D-02, D-03
+  const isLeftPresent = normalizedTensor[63] === 1.0;
+  const isRightPresent = normalizedTensor[127] === 1.0;
+
+  // Palm normalization denominator d_palm = ||P9 - P0||
+  const leftHand = handDetections.find((h) => h.handedness === 'Left');
+  const rightHand = handDetections.find((h) => h.handedness === 'Right');
+
+  const leftDPalm = leftHand ? computePalmDistance(leftHand.landmarks[0], leftHand.landmarks[9]) : null;
+  const rightDPalm = rightHand ? computePalmDistance(rightHand.landmarks[0], rightHand.landmarks[9]) : null;
+
+  // Origin check: Landmark 0 should be normalized to origin [0.000, 0.000, 0.000]
+  const leftOrigin = [normalizedTensor[0], normalizedTensor[1], normalizedTensor[2]];
+  const rightOrigin = [normalizedTensor[64], normalizedTensor[65], normalizedTensor[66]];
+
+  // Framing boundary warning: warn when detected landmarks drift close to frame edges (x, y not in [0.05, 0.95])
+  const isHandNearEdge = useMemo(() => {
+    if (!detectionResult?.landmarks || detectionResult.landmarks.length === 0) {
+      return false;
+    }
+    for (const hand of detectionResult.landmarks) {
+      for (const pt of hand) {
+        if (pt.x < 0.05 || pt.x > 0.95 || pt.y < 0.05 || pt.y > 0.95) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }, [detectionResult]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -161,10 +215,12 @@ export const App: React.FC = () => {
                 visible={showSkeleton}
               />
 
+              {/* Non-blocking Status and Boundary Alert Badges (CAM-03) */}
               <StatusAlerts
                 status={cameraStatus}
                 error={error}
                 errorType={errorType}
+                handNearEdge={isHandNearEdge}
               />
             </CameraFeed>
           </div>
@@ -183,35 +239,147 @@ export const App: React.FC = () => {
         {/* Right Column: Perception & Pipeline Inspector (5 cols) */}
         <section className="lg:col-span-5 flex flex-col space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-            Perception & Parity Status
+            Perception & Normalization Inspector (LND-03)
           </h2>
 
-          <div className="bg-slate-900 rounded-xl p-5 border border-slate-800 flex flex-col space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="text-sm font-medium text-slate-300">Feature Vector Contract</span>
-              <span className="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono">
-                128 floats
-              </span>
-            </div>
+          {/* Live Normalization Inspector Debug Panel */}
+          <div
+            className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl"
+            data-testid="normalization-inspector"
+          >
+            {/* Header toggle */}
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(!isInspectorOpen)}
+              className="w-full px-5 py-3.5 bg-slate-850/80 hover:bg-slate-800/80 transition flex items-center justify-between text-left border-b border-slate-800"
+              aria-expanded={isInspectorOpen}
+            >
+              <div className="flex items-center space-x-2.5">
+                <Activity className="w-4 h-4 text-indigo-400" />
+                <span className="text-sm font-semibold text-slate-200">Live Normalization Inspector</span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono">
+                  128 floats
+                </span>
+                {isInspectorOpen ? (
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                )}
+              </div>
+            </button>
 
-            <div className="space-y-2 text-xs text-slate-400">
-              <div className="flex justify-between">
-                <span>Slot 0 (Left Hand):</span>
-                <span className="font-mono text-slate-300">Indices 0..63 (63 coords + presence)</span>
+            {/* Inspector body */}
+            {isInspectorOpen && (
+              <div className="p-5 space-y-4 text-xs">
+                {/* Hand Presence Indicators */}
+                <div className="space-y-2">
+                  <span className="font-semibold text-slate-300 block uppercase tracking-wider text-[11px]">
+                    Hand Presence (Flags at index 63 & 127)
+                  </span>
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* Left Hand Slot */}
+                    <div
+                      className={`p-3 rounded-lg border flex items-center justify-between ${
+                        isLeftPresent
+                          ? 'bg-cyan-950/40 border-cyan-800/80 text-cyan-200'
+                          : 'bg-slate-950/50 border-slate-800 text-slate-500'
+                      }`}
+                      data-testid="hand-presence-left"
+                    >
+                      <div className="flex items-center space-x-2">
+                        {isLeftPresent ? (
+                          <CheckCircle2 className="w-4 h-4 text-cyan-400" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-600" />
+                        )}
+                        <span className="font-medium">Left Hand (Slot 0)</span>
+                      </div>
+                      <span className="font-mono text-xs font-bold">
+                        {isLeftPresent ? 'Present [1.0]' : 'Absent [0.0]'}
+                      </span>
+                    </div>
+
+                    {/* Right Hand Slot */}
+                    <div
+                      className={`p-3 rounded-lg border flex items-center justify-between ${
+                        isRightPresent
+                          ? 'bg-emerald-950/40 border-emerald-800/80 text-emerald-200'
+                          : 'bg-slate-950/50 border-slate-800 text-slate-500'
+                      }`}
+                      data-testid="hand-presence-right"
+                    >
+                      <div className="flex items-center space-x-2">
+                        {isRightPresent ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-600" />
+                        )}
+                        <span className="font-medium">Right Hand (Slot 1)</span>
+                      </div>
+                      <span className="font-mono text-xs font-bold">
+                        {isRightPresent ? 'Present [1.0]' : 'Absent [0.0]'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Palm Normalization Denominator d_palm */}
+                <div className="space-y-2" data-testid="palm-denominator">
+                  <span className="font-semibold text-slate-300 block uppercase tracking-wider text-[11px]">
+                    Rigid Palm Denominator (d_palm = ||P9 - P0||)
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 font-mono">
+                    <div className="p-2.5 rounded bg-slate-950/60 border border-slate-800/80 flex justify-between">
+                      <span className="text-slate-400">Left d_palm:</span>
+                      <span className={leftDPalm !== null ? 'text-cyan-400 font-bold' : 'text-slate-600'}>
+                        {leftDPalm !== null ? leftDPalm.toFixed(4) : '—'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-slate-950/60 border border-slate-800/80 flex justify-between">
+                      <span className="text-slate-400">Right d_palm:</span>
+                      <span className={rightDPalm !== null ? 'text-emerald-400 font-bold' : 'text-slate-600'}>
+                        {rightDPalm !== null ? rightDPalm.toFixed(4) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Origin Check (Wrist P0 coordinates) */}
+                <div className="space-y-2" data-testid="origin-check">
+                  <span className="font-semibold text-slate-300 block uppercase tracking-wider text-[11px]">
+                    Origin Verification (Wrist P0 [x, y, z])
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 font-mono">
+                    <div className="p-2.5 rounded bg-slate-950/60 border border-slate-800/80 space-y-1">
+                      <span className="text-slate-400 block text-[10px]">Left Wrist [0..2]:</span>
+                      <span className={isLeftPresent ? 'text-cyan-300 font-bold block' : 'text-slate-600 block'}>
+                        [{leftOrigin.map((v) => v.toFixed(3)).join(', ')}]
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded bg-slate-950/60 border border-slate-800/80 space-y-1">
+                      <span className="text-slate-400 block text-[10px]">Right Wrist [64..66]:</span>
+                      <span className={isRightPresent ? 'text-emerald-300 font-bold block' : 'text-slate-600 block'}>
+                        [{rightOrigin.map((v) => v.toFixed(3)).join(', ')}]
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Feature Vector Contract Reference */}
+                <div className="pt-2 border-t border-slate-800/80 space-y-1.5 text-[11px] text-slate-400">
+                  <div className="flex justify-between">
+                    <span>Active Tensor Type:</span>
+                    <span className="font-mono text-indigo-300">Float32Array(128)</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Parity Verification:</span>
+                    <span className="font-mono text-emerald-400">&lt; 1e-5 vs Python Reference</span>
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span>Slot 1 (Right Hand):</span>
-                <span className="font-mono text-slate-300">Indices 64..127 (63 coords + presence)</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Scale Denominator:</span>
-                <span className="font-mono text-slate-300">Rigid Palm ||P9 - P0|| (d_palm)</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Parity Tolerance:</span>
-                <span className="font-mono text-emerald-400">&lt; 1e-5 (Verified in Plan 01)</span>
-              </div>
-            </div>
+            )}
           </div>
         </section>
       </main>

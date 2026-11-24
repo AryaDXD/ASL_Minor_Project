@@ -7,17 +7,19 @@ import {
   POINTS_PER_HAND,
 } from '../types/landmarks';
 
+export function computePalmDistance(p0: LandmarkPoint, p9: LandmarkPoint): number {
+  const dx9 = p9.x - p0.x;
+  const dy9 = p9.y - p0.y;
+  const dz9 = p9.z - p0.z;
+  return Math.sqrt(dx9 * dx9 + dy9 * dy9 + dz9 * dz9);
+}
+
 function writeHandSlot(target: Float32Array, offset: number, points: LandmarkPoint[]): void {
   const p0 = points[0];
   const p9 = points[9];
 
-  // Translation delta for palm landmark 9 relative to wrist landmark 0
-  const dx9 = p9.x - p0.x;
-  const dy9 = p9.y - p0.y;
-  const dz9 = p9.z - p0.z;
-
   // Rigid anatomical palm distance (D-04)
-  const dPalm = Math.sqrt(dx9 * dx9 + dy9 * dy9 + dz9 * dz9);
+  const dPalm = computePalmDistance(p0, p9);
   const scale = dPalm > 1e-6 ? 1.0 / dPalm : 1.0;
 
   for (let i = 0; i < POINTS_PER_HAND; i++) {
