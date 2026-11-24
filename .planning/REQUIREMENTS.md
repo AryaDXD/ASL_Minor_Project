@@ -11,9 +11,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Camera & Video Ingestion
 
-- [ ] **CAM-01**: User can grant webcam permissions and view a live, horizontally mirrored video preview in the browser
-- [ ] **CAM-02**: User can select among available connected camera video devices via a dropdown selector
-- [ ] **CAM-03**: User receives clear non-blocking visual alerts when camera permission is denied, disconnected, or hands drift out of frame
+- [x] **CAM-01**: User can grant webcam permissions and view a live, horizontally mirrored video preview in the browser
+- [x] **CAM-02**: User can select among available connected camera video devices via a dropdown selector
+- [x] **CAM-03**: User receives clear non-blocking visual alerts when camera permission is denied, disconnected, or hands drift out of frame
 
 ### Hand Landmark Perception & Normalization
 
@@ -53,7 +53,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **DEP-01**: Model inference executes locally in the web browser on consumer CPU hardware using ONNX Runtime Web WASM with SIMD optimization
 - [ ] **DEP-02**: MediaPipe landmark extraction and ONNX model evaluation run in a dedicated Web Worker to maintain UI fluidity at >= 20-30 FPS without main thread blocking
-- [ ] **DEP-03**: System enforces zero video streaming: raw camera frames never leave local browser memory and are garbage collected immediately
+- [x] **DEP-03**: System enforces zero video streaming: raw camera frames never leave local browser memory and are garbage collected immediately
 
 ### Academic Evaluation & Provenance
 
@@ -106,9 +106,9 @@ Which phases cover which requirements. Populated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CAM-01 | Phase 1 | Pending |
-| CAM-02 | Phase 1 | Pending |
-| CAM-03 | Phase 1 | Pending |
+| CAM-01 | Phase 1 | Complete |
+| CAM-02 | Phase 1 | Complete |
+| CAM-03 | Phase 1 | Complete |
 | LND-01 | Phase 1 | Pending |
 | LND-02 | Phase 1 | Pending |
 | LND-03 | Phase 1 | Complete |
@@ -130,7 +130,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | TTS-01 | Phase 5 | Pending |
 | DEP-01 | Phase 2 | Pending |
 | DEP-02 | Phase 2 | Pending |
-| DEP-03 | Phase 1 | Pending |
+| DEP-03 | Phase 1 | Complete |
 | EVAL-01 | Phase 6 | Pending |
 | EVAL-02 | Phase 6 | Pending |
 | DOC-01 | Phase 6 | Pending |
