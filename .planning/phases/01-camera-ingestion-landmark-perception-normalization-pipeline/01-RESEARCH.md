@@ -634,12 +634,13 @@ def _write_hand_slot(tensor: np.ndarray, offset: int, landmarks: List[Dict[str, 
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Aspect-Ratio Scaling vs Uniform Landmark Space:**
    - *What we know:* MediaPipe normalizes $x$ by width and $y$ by height, both into $[0, 1]$.
    - *What's unclear:* Whether correcting for aspect ratio ($x \times W/H$) before $d_{palm}$ calculation improves multi-device consistency or complicates Python/JS parity.
    - *Recommendation:* Keep both Python and TypeScript operating directly on raw MediaPipe normalized coordinates $[0, 1]$ as specified in D-04 and D-06; enforce fixed `640x480` (4:3) camera ingestion constraint across the frontend to keep aspect ratio uniform.
+   - *Resolution:* RESOLVED: Keep both Python and TypeScript operating directly on raw MediaPipe normalized coordinates $[0, 1]$ as specified in D-04 and D-06; enforce fixed `640x480` (4:3) camera ingestion constraint across the frontend to keep aspect ratio uniform.
 
 ---
 
