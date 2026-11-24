@@ -686,14 +686,12 @@ self.onmessage = async (e: MessageEvent<WorkerInMessage>) => {
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Optimal sample volume per class for offline landmark extraction:**
-   - *What we know:* Each class folder contains ~3,000 images (~87,000 total). Extracting landmarks across 87,000 images on CPU can take 30–60 minutes.
-   - *Recommendation:* Benchmark `scripts/extract_landmarks.py` on 500 samples per class first, evaluate validation accuracy. If Macro-F1 $\ge 0.95$, keep volume at 1,000–1,500 samples per class to maintain fast iteration and small dataset storage.
-2. **Copying ONNX Runtime WASM assets into `frontend/public/wasm/`:**
-   - *What we know:* MediaPipe wasm binaries are already in `frontend/public/wasm/`. `onnxruntime-web` also distributes `ort-wasm-simd.wasm` and `ort-wasm.wasm`.
-   - *Recommendation:* Add an npm script or build step (`vite-plugin-static-copy` or `cp node_modules/onnxruntime-web/dist/*.wasm public/wasm/`) so the wasm binaries are guaranteed to be present in both dev server and production dist builds.
+1. **Optimal sample volume per class for offline landmark extraction: (RESOLVED)**
+   - *Resolution:* Per Decision D-02 and Plan 02-01 Task 1, we extract landmarks from `dataset/ASL_Alphabet_Dataset/asl_alphabet_train` targeting 1,000–1,500 samples per class with symmetric hand mirroring (D-03) to ensure fast extraction (< 15 min on CPU) while yielding ~50,000 augmented vectors for >= 0.90 Macro-F1.
+2. **Copying ONNX Runtime WASM assets into `frontend/public/wasm/`: (RESOLVED)**
+   - *Resolution:* Per Plan 02-02 Task 1 and Architecture specification, `ort-wasm.wasm` and `ort-wasm-simd.wasm` from `onnxruntime-web` are placed in `frontend/public/wasm/` (matching the existing `hand_landmarker.task` asset pattern) and served with `ort.env.wasm.wasmPaths = '/wasm/'`.
 
 ---
 
