@@ -106,40 +106,40 @@ Which phases cover which requirements. Populated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CAM-01 | TBD | Pending |
-| CAM-02 | TBD | Pending |
-| CAM-03 | TBD | Pending |
-| LND-01 | TBD | Pending |
-| LND-02 | TBD | Pending |
-| LND-03 | TBD | Pending |
-| LND-04 | TBD | Pending |
-| ALP-01 | TBD | Pending |
-| ALP-02 | TBD | Pending |
-| ALP-03 | TBD | Pending |
-| BUF-01 | TBD | Pending |
-| BUF-02 | TBD | Pending |
-| BUF-03 | TBD | Pending |
-| SGN-01 | TBD | Pending |
-| SGN-02 | TBD | Pending |
-| SGN-03 | TBD | Pending |
-| INT-01 | TBD | Pending |
-| INT-02 | TBD | Pending |
-| LLM-01 | TBD | Pending |
-| LLM-02 | TBD | Pending |
-| LLM-03 | TBD | Pending |
-| TTS-01 | TBD | Pending |
-| DEP-01 | TBD | Pending |
-| DEP-02 | TBD | Pending |
-| DEP-03 | TBD | Pending |
-| EVAL-01 | TBD | Pending |
-| EVAL-02 | TBD | Pending |
-| DOC-01 | TBD | Pending |
+| CAM-01 | Phase 1 | Pending |
+| CAM-02 | Phase 1 | Pending |
+| CAM-03 | Phase 1 | Pending |
+| LND-01 | Phase 1 | Pending |
+| LND-02 | Phase 1 | Pending |
+| LND-03 | Phase 1 | Pending |
+| LND-04 | Phase 1 | Pending |
+| ALP-01 | Phase 2 | Pending |
+| ALP-02 | Phase 3 | Pending |
+| ALP-03 | Phase 2 | Pending |
+| BUF-01 | Phase 3 | Pending |
+| BUF-02 | Phase 3 | Pending |
+| BUF-03 | Phase 3 | Pending |
+| SGN-01 | Phase 4 | Pending |
+| SGN-02 | Phase 4 | Pending |
+| SGN-03 | Phase 4 | Pending |
+| INT-01 | Phase 5 | Pending |
+| INT-02 | Phase 5 | Pending |
+| LLM-01 | Phase 5 | Pending |
+| LLM-02 | Phase 5 | Pending |
+| LLM-03 | Phase 5 | Pending |
+| TTS-01 | Phase 5 | Pending |
+| DEP-01 | Phase 2 | Pending |
+| DEP-02 | Phase 2 | Pending |
+| DEP-03 | Phase 1 | Pending |
+| EVAL-01 | Phase 6 | Pending |
+| EVAL-02 | Phase 6 | Pending |
+| DOC-01 | Phase 6 | Pending |
 
 **Coverage:**
 - v1 requirements: 28 total
-- Mapped to phases: 0
-- Unmapped: 28 ⚠️
+- Mapped to phases: 28
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-24*
-*Last updated: 2026-11-24 after initialization*
+*Last updated: 2026-11-24 after roadmap creation*
