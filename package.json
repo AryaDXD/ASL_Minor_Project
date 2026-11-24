@@ -1,0 +1,10 @@
+{
+  "name": "asl3-root",
+  "private": true,
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "test:parity": ".venv/bin/pytest tests/test_normalization_parity.py -v && npm --prefix frontend test -- -t \"normalization\" --run"
+  }
+}
