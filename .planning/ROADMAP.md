@@ -32,8 +32,13 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
 **Plans**: 3 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Deterministic Normalization Core & Cross-Language Parity Rig
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Camera Ingestion, Mirrored Preview & Zero-Streaming Privacy Boundary
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Real-Time MediaPipe Hand Landmark Perception & Interactive Skeleton Overlay
 **UI hint**: yes
 

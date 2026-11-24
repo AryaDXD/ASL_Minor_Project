@@ -1,8 +1,8 @@
 ---
 phase: "01"
 slug: "camera-ingestion-landmark-perception-normalization-pipeline"
-status: draft
-nyquist_compliant: false
+status: validated
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-11-24"
 ---
