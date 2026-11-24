@@ -3,6 +3,7 @@ import { createRef } from 'react';
 import { renderToString } from 'react-dom/server';
 import { CameraFeed } from '../components/CameraFeed';
 import { DeviceSelector } from '../components/DeviceSelector';
+import { StatusAlerts } from '../components/StatusAlerts';
 
 // Mock MediaStream and Track for Node environment
 class MockMediaStreamTrack {
@@ -186,5 +187,87 @@ describe('DeviceSelector Component', () => {
     // Assert that raw script tag is NOT in the output, but HTML-escaped entity is
     expect(html).not.toContain('<script>alert');
     expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+  });
+});
+
+describe('StatusAlerts Component', () => {
+  it('renders nothing when camera is active and hands are within bounds', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="active"
+        error={null}
+        errorType={null}
+        handNearEdge={false}
+      />
+    );
+
+    expect(html).toBe('');
+  });
+
+  it('renders permission denied alert on NotAllowedError with non-blocking overlay', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="error"
+        error="Permission denied by user"
+        errorType="NotAllowedError"
+      />
+    );
+
+    expect(html).toContain('data-testid="alert-permission-denied"');
+    expect(html).toContain('Camera permission denied');
+    expect(html).toContain('pointer-events-none');
+  });
+
+  it('renders camera disconnected alert on NotFoundError', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="error"
+        error="Device unplugged"
+        errorType="NotFoundError"
+      />
+    );
+
+    expect(html).toContain('data-testid="alert-disconnected"');
+    expect(html).toContain('Camera disconnected. Please reconnect your video device.');
+  });
+
+  it('renders general error fallback alert when unknown error occurs', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="error"
+        error="Hardware device failed to start"
+        errorType="Unknown"
+      />
+    );
+
+    expect(html).toContain('data-testid="alert-general-error"');
+    expect(html).toContain('Hardware device failed to start');
+  });
+
+  it('renders requesting alert when camera status is requesting', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="requesting"
+        error={null}
+        errorType={null}
+      />
+    );
+
+    expect(html).toContain('data-testid="alert-requesting"');
+    expect(html).toContain('Requesting camera access...');
+  });
+
+  it('renders hand near frame edge warning when active and handNearEdge is true', () => {
+    const html = renderToString(
+      <StatusAlerts
+        status="active"
+        error={null}
+        errorType={null}
+        handNearEdge={true}
+      />
+    );
+
+    expect(html).toContain('data-testid="alert-hand-boundary"');
+    expect(html).toContain('Hand near frame edge');
   });
 });

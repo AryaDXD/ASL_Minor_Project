@@ -3,12 +3,15 @@ import { Camera, CameraOff, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { useWebcam } from './hooks/useWebcam';
 import { CameraFeed } from './components/CameraFeed';
 import { DeviceSelector } from './components/DeviceSelector';
+import { StatusAlerts } from './components/StatusAlerts';
 
 export const App: React.FC = () => {
   const {
     stream,
     videoRef,
     cameraStatus,
+    error,
+    errorType,
     devices,
     selectedDeviceId,
     startCamera,
@@ -108,7 +111,13 @@ export const App: React.FC = () => {
               videoRef={videoRef}
               isMirrored={isMirrored}
               className="w-full aspect-[4/3] max-w-xl"
-            />
+            >
+              <StatusAlerts
+                status={cameraStatus}
+                error={error}
+                errorType={errorType}
+              />
+            </CameraFeed>
           </div>
 
           {/* Camera Device Selector & Hardware Controls (CAM-02) */}
