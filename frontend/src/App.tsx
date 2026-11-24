@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Camera, CameraOff, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Camera, CameraOff, ShieldCheck, Eye, EyeOff, FlipHorizontal } from 'lucide-react';
 import { useWebcam } from './hooks/useWebcam';
+import { useHandLandmarker } from './hooks/useHandLandmarker';
 import { CameraFeed } from './components/CameraFeed';
 import { DeviceSelector } from './components/DeviceSelector';
 import { StatusAlerts } from './components/StatusAlerts';
+import { SkeletonOverlay } from './components/SkeletonOverlay';
 
 export const App: React.FC = () => {
   const {
@@ -20,6 +22,16 @@ export const App: React.FC = () => {
   } = useWebcam({ autoStart: true });
 
   const [isMirrored, setIsMirrored] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+
+  // Client-side MediaPipe landmark perception hook (LND-01)
+  const {
+    isReady: isLandmarkerReady,
+    isLoading: isLandmarkerLoading,
+    detectionResult,
+  } = useHandLandmarker(videoRef, {
+    enabled: cameraStatus === 'active',
+  });
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -40,6 +52,19 @@ export const App: React.FC = () => {
           <div className="flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-800/80 text-emerald-400 text-xs font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Zero Video Streaming • On-Device RAM</span>
+          </div>
+
+          {/* MediaPipe Landmarker Status Badge */}
+          <div
+            className={`px-3 py-1 rounded-full text-xs font-medium border ${
+              isLandmarkerReady
+                ? 'bg-cyan-950/60 border-cyan-700 text-cyan-300'
+                : isLandmarkerLoading
+                ? 'bg-amber-950/60 border-amber-700 text-amber-300 animate-pulse'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+            }`}
+          >
+            {isLandmarkerReady ? 'MediaPipe Ready' : 'Loading Model...'}
           </div>
 
           {/* Camera Status Badge */}
@@ -68,9 +93,26 @@ export const App: React.FC = () => {
         <section className="lg:col-span-7 flex flex-col space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-              Webcam Ingestion (CAM-01)
+              Webcam Ingestion & Skeleton (LND-02)
             </h2>
             <div className="flex items-center space-x-2">
+              {/* Skeleton Overlay Toggle Button (LND-02) */}
+              <button
+                type="button"
+                onClick={() => setShowSkeleton(!showSkeleton)}
+                className={`px-2.5 py-1 text-xs rounded border transition flex items-center space-x-1.5 ${
+                  showSkeleton
+                    ? 'bg-indigo-950/80 hover:bg-indigo-900 border-indigo-700 text-indigo-300'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-400'
+                }`}
+                title={showSkeleton ? 'Hide skeleton overlay' : 'Show skeleton overlay'}
+                aria-label="Toggle skeleton overlay"
+              >
+                {showSkeleton ? <Eye className="w-3.5 h-3.5 text-cyan-400" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>{showSkeleton ? 'Skeleton On' : 'Skeleton Off'}</span>
+              </button>
+
+              {/* Horizontal Mirror Toggle Button */}
               <button
                 type="button"
                 onClick={() => setIsMirrored(!isMirrored)}
@@ -78,8 +120,8 @@ export const App: React.FC = () => {
                 title="Toggle horizontal mirror"
                 aria-label="Toggle horizontal mirror"
               >
-                {isMirrored ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                <span>{isMirrored ? 'Mirrored (Self-View)' : 'Unmirrored'}</span>
+                <FlipHorizontal className="w-3.5 h-3.5" />
+                <span>{isMirrored ? 'Mirrored' : 'Unmirrored'}</span>
               </button>
 
               {cameraStatus === 'active' ? (
@@ -104,7 +146,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Camera Feed Viewport */}
+          {/* Camera Feed Viewport with Skeleton Canvas Overlay */}
           <div className="w-full flex justify-center bg-slate-900/50 p-2 rounded-2xl border border-slate-800/80">
             <CameraFeed
               stream={stream}
@@ -112,6 +154,13 @@ export const App: React.FC = () => {
               isMirrored={isMirrored}
               className="w-full aspect-[4/3] max-w-xl"
             >
+              {/* Skeleton Canvas Overlay (LND-02) */}
+              <SkeletonOverlay
+                detectionResult={detectionResult}
+                isMirrored={isMirrored}
+                visible={showSkeleton}
+              />
+
               <StatusAlerts
                 status={cameraStatus}
                 error={error}
