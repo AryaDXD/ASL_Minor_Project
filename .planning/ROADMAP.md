@@ -29,11 +29,11 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
   2. User can toggle a visual skeleton canvas overlay on top of the webcam feed showing 21 3D joint landmarks per hand tracking movements smoothly in real time.
   3. Raw camera frames stay confined to local browser memory and are garbage collected immediately without transmitting video to any external service.
   4. Automated test suite asserts mathematical normalization parity (< 1e-4 float tolerance) between Python training pipelines and TypeScript browser code for wrist translation and rigid palm bone scaling.
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — Deterministic Normalization Core & Cross-Language Parity Rig
+- [x] 01-01-PLAN.md — Deterministic Normalization Core & Cross-Language Parity Rig
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Camera Ingestion, Mirrored Preview & Zero-Streaming Privacy Boundary
@@ -109,7 +109,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 0/3 | Not started | - |
+| 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 1/3 | In Progress | - |
 | 2. Static Alphabet Modeling & CPU Browser Inference | 0/TBD | Not started | - |
 | 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 0/TBD | Not started | - |
 | 4. Isolated Vocabulary Recognition | 0/TBD | Not started | - |
