@@ -17,8 +17,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Hand Landmark Perception & Normalization
 
-- [ ] **LND-01**: System extracts 21 3D landmarks (x, y, z) per hand for up to two hands locally in JavaScript via MediaPipe Tasks Vision
-- [ ] **LND-02**: User can toggle a visual skeleton canvas overlay on top of the webcam feed showing detected landmark joints and connections
+- [x] **LND-01**: System extracts 21 3D landmarks (x, y, z) per hand for up to two hands locally in JavaScript via MediaPipe Tasks Vision
+- [x] **LND-02**: User can toggle a visual skeleton canvas overlay on top of the webcam feed showing detected landmark joints and connections
 - [x] **LND-03**: System normalizes hand landmarks deterministically via wrist translation (joint 0 at origin) and anatomical palm bone scaling (joint 0 to joint 9 distance)
 - [x] **LND-04**: Automated test suite asserts mathematical normalization parity (< 1e-4 float tolerance) between Python training pipelines and TypeScript browser code
 
@@ -109,8 +109,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CAM-01 | Phase 1 | Complete |
 | CAM-02 | Phase 1 | Complete |
 | CAM-03 | Phase 1 | Complete |
-| LND-01 | Phase 1 | Pending |
-| LND-02 | Phase 1 | Pending |
+| LND-01 | Phase 1 | Complete |
+| LND-02 | Phase 1 | Complete |
 | LND-03 | Phase 1 | Complete |
 | LND-04 | Phase 1 | Complete |
 | ALP-01 | Phase 2 | Pending |
