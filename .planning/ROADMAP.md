@@ -20,7 +20,7 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
 ## Phase Details
 
 ### Phase 1: Camera Ingestion, Landmark Perception & Normalization Pipeline
-**Goal**: User can view a mirrored webcam feed, track 21 3D hand landmarks in real time with skeleton overlay, and process deterministically normalized landmarks with Python/TypeScript parity.
+**Goal**: As a user, I want to view a mirrored webcam feed and track 21 3D hand landmarks in real time with skeleton overlay, so that I can process deterministically normalized landmarks with Python/TypeScript parity.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
 **Requirements**: CAM-01, CAM-02, CAM-03, LND-01, LND-02, LND-03, LND-04, DEP-03
