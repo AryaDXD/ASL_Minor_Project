@@ -210,6 +210,7 @@ export const App: React.FC = () => {
             >
               {/* Skeleton Canvas Overlay (LND-02) */}
               <SkeletonOverlay
+                videoRef={videoRef}
                 detectionResult={detectionResult}
                 isMirrored={isMirrored}
                 visible={showSkeleton}

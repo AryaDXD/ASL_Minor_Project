@@ -34,6 +34,12 @@ export const CameraFeed: React.FC<CameraFeedProps> = ({
         playsInline
         muted
         style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
           transform: isMirrored ? 'scaleX(-1)' : 'none',
           WebkitTransform: isMirrored ? 'scaleX(-1)' : 'none',
         }}

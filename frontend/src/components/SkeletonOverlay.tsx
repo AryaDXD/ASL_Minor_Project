@@ -22,6 +22,7 @@ export const HAND_CONNECTIONS: [number, number][] = [
 
 export interface SkeletonOverlayProps {
   detectionResult: HandLandmarkerResult | null;
+  videoRef?: React.RefObject<HTMLVideoElement> | null;
   isMirrored?: boolean;
   visible?: boolean;
   className?: string;
@@ -34,6 +35,7 @@ export interface SkeletonOverlayProps {
  */
 export const SkeletonOverlay: React.FC<SkeletonOverlayProps> = ({
   detectionResult,
+  videoRef,
   isMirrored = true,
   visible = true,
   className = '',
@@ -92,6 +94,23 @@ export const SkeletonOverlay: React.FC<SkeletonOverlayProps> = ({
     const width = canvas.width;
     const height = canvas.height;
 
+    // Calculate aspect-ratio scaling for object-cover alignment if video feed is available
+    const video = videoRef?.current;
+    let scaleX = width;
+    let scaleY = height;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+      const vWidth = video.videoWidth;
+      const vHeight = video.videoHeight;
+      const s = Math.max(width / vWidth, height / vHeight);
+      scaleX = vWidth * s;
+      scaleY = vHeight * s;
+      offsetX = (width - scaleX) / 2;
+      offsetY = (height - scaleY) / 2;
+    }
+
     // Render each detected hand (up to 2 hands)
     detectionResult.landmarks.forEach((landmarks: NormalizedLandmark[], handIdx: number) => {
       if (!landmarks || landmarks.length !== 21) return;
@@ -116,16 +135,16 @@ export const SkeletonOverlay: React.FC<SkeletonOverlayProps> = ({
         if (!start || !end) continue;
 
         ctx.beginPath();
-        ctx.moveTo(start.x * width, start.y * height);
-        ctx.lineTo(end.x * width, end.y * height);
+        ctx.moveTo(offsetX + start.x * scaleX, offsetY + start.y * scaleY);
+        ctx.lineTo(offsetX + end.x * scaleX, offsetY + end.y * scaleY);
         ctx.stroke();
       }
 
       // 2. Draw 21 circular joint dots
       for (let i = 0; i < landmarks.length; i++) {
         const pt = landmarks[i];
-        const px = pt.x * width;
-        const py = pt.y * height;
+        const px = offsetX + pt.x * scaleX;
+        const py = offsetY + pt.y * scaleY;
         const radius = i === 0 ? 5 : i % 4 === 0 ? 4.5 : 3.5;
 
         ctx.beginPath();
@@ -137,7 +156,7 @@ export const SkeletonOverlay: React.FC<SkeletonOverlayProps> = ({
         ctx.stroke();
       }
     });
-  }, [detectionResult, visible]);
+  }, [detectionResult, visible, videoRef]);
 
   return (
     <canvas
@@ -146,6 +165,13 @@ export const SkeletonOverlay: React.FC<SkeletonOverlayProps> = ({
       aria-label="3D hand landmark skeleton overlay"
       className={`skeleton-overlay absolute inset-0 w-full h-full pointer-events-none z-10 ${className}`}
       style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: 10,
         transform: isMirrored ? 'scaleX(-1)' : 'none',
         WebkitTransform: isMirrored ? 'scaleX(-1)' : 'none',
       }}
