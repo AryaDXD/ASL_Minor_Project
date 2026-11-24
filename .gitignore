@@ -5,4 +5,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 frontend/public/wasm/
+dataset/
+data/
+.agents/
+.planning/.gsd-allow-shrink
+.planning/state.json
 
