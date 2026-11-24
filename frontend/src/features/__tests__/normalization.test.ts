@@ -25,15 +25,19 @@ const fixturePath = path.resolve(__dirname, '../../../../tests/fixtures/normaliz
 const rawData = fs.readFileSync(fixturePath, 'utf-8');
 const golden: GoldenFixture = JSON.parse(rawData);
 
+function getCase(name: string): GoldenCase {
+  const found = golden.cases.find((c) => c.name === name);
+  if (!found) {
+    throw new Error(`Test case ${name} not found in golden fixtures`);
+  }
+  return found;
+}
+
 describe('normalization parity suite', () => {
   it('canonical right hand parity against Python reference', () => {
-    const caseData = golden.cases.find((c) => c.name === 'canonical_right_hand');
-    expect(caseData).toBeDefined();
-    if (!caseData) return;
-
+    const caseData = getCase('canonical_right_hand');
     const tensor = normalizeFrame(caseData.input);
 
-    // Shape and type contracts
     expect(tensor).toBeInstanceOf(Float32Array);
     expect(tensor.length).toBe(FEATURE_VECTOR_SIZE);
 
@@ -50,14 +54,104 @@ describe('normalization parity suite', () => {
     expect(tensor[65]).toBe(0.0);
     expect(tensor[66]).toBe(0.0);
 
+    // Palm MCP (P9) normalized distance should be 1.0
+    const p9Dist = Math.sqrt(tensor[91] * tensor[91] + tensor[92] * tensor[92] + tensor[93] * tensor[93]);
+    expect(p9Dist).toBeCloseTo(1.0, 4);
+
     // Numerical parity against golden expected output <= 1e-5 tolerance
-    let maxDiff = 0.0;
     for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
       const diff = Math.abs(tensor[i] - caseData.expected_output[i]);
-      if (diff > maxDiff) {
-        maxDiff = diff;
-      }
       expect(diff).toBeLessThanOrEqual(golden.tolerance);
+    }
+  });
+
+  it('single left hand slot mapping and presence flag', () => {
+    const caseData = getCase('single_left_hand');
+    const tensor = normalizeFrame(caseData.input);
+
+    // Slot 0 (Left hand) presence flag at index 63 must be 1.0
+    expect(tensor[63]).toBe(1.0);
+    expect(tensor[0]).toBe(0.0);
+    expect(tensor[1]).toBe(0.0);
+    expect(tensor[2]).toBe(0.0);
+
+    // Slot 1 (Right hand) must be completely zeroed
+    for (let i = FLOATS_PER_HAND; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(tensor[i]).toBe(0.0);
+    }
+    expect(tensor[127]).toBe(0.0);
+  });
+
+  it('two hands simultaneous slot mapping', () => {
+    const caseData = getCase('two_hands');
+    const tensor = normalizeFrame(caseData.input);
+
+    // Both presence flags must be 1.0
+    expect(tensor[63]).toBe(1.0);
+    expect(tensor[127]).toBe(1.0);
+
+    // Both wrists at origin
+    expect(tensor[0]).toBe(0.0);
+    expect(tensor[1]).toBe(0.0);
+    expect(tensor[2]).toBe(0.0);
+    expect(tensor[64]).toBe(0.0);
+    expect(tensor[65]).toBe(0.0);
+    expect(tensor[66]).toBe(0.0);
+  });
+
+  it('zero hands complete zero tensor', () => {
+    const caseData = getCase('zero_hands');
+    const tensor = normalizeFrame(caseData.input);
+
+    expect(tensor.length).toBe(FEATURE_VECTOR_SIZE);
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(tensor[i]).toBe(0.0);
+    }
+    expect(tensor[63]).toBe(0.0);
+    expect(tensor[127]).toBe(0.0);
+  });
+
+  it('clenched fist rigid palm scaling', () => {
+    const caseData = getCase('clenched_fist');
+    const tensor = normalizeFrame(caseData.input);
+
+    const p9Dist = Math.sqrt(tensor[91] * tensor[91] + tensor[92] * tensor[92] + tensor[93] * tensor[93]);
+    expect(p9Dist).toBeCloseTo(1.0, 4);
+  });
+
+  it('scale extremes invariance between distant and near hands', () => {
+    const distantData = getCase('scale_extreme_distant');
+    const nearData = getCase('scale_extreme_near');
+
+    const distantTensor = normalizeFrame(distantData.input);
+    const nearTensor = normalizeFrame(nearData.input);
+
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      const diff = Math.abs(distantTensor[i] - nearTensor[i]);
+      expect(diff).toBeLessThanOrEqual(1e-4);
+    }
+  });
+
+  it('degenerate zero palm finite output without NaN or Inf', () => {
+    const caseData = getCase('degenerate_zero_palm');
+    const tensor = normalizeFrame(caseData.input);
+
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(Number.isFinite(tensor[i])).toBe(true);
+      expect(Number.isNaN(tensor[i])).toBe(false);
+    }
+    expect(tensor[127]).toBe(1.0);
+  });
+
+  it('duplicate handedness best score selection', () => {
+    const caseData = getCase('duplicate_handedness_best_selection');
+    const canonicalData = getCase('canonical_right_hand');
+
+    const tensor = normalizeFrame(caseData.input);
+    const canonicalTensor = normalizeFrame(canonicalData.input);
+
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(tensor[i]).toBe(canonicalTensor[i]);
     }
   });
 
@@ -71,9 +165,10 @@ describe('normalization parity suite', () => {
       // Verify no NaNs or Infs (T-01-02)
       for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
         expect(Number.isFinite(tensor[i])).toBe(true);
+        expect(Number.isNaN(tensor[i])).toBe(false);
       }
 
-      // Parity check
+      // Parity check against expected output
       for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
         const diff = Math.abs(tensor[i] - caseData.expected_output[i]);
         expect(diff).toBeLessThanOrEqual(golden.tolerance);
