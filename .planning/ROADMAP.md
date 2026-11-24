@@ -51,7 +51,17 @@ Plans:
   1. User holding any of the 24 static ASL alphabet handshapes (A–Z excluding J and Z) receives an immediate predicted letter and confidence score rendered in the UI.
   2. User lowering their hands or holding ambiguous/transitional handshapes causes the system to enter an idle or uncertain state (< 0.70 confidence) without firing false letter classifications.
   3. Neural network inference executes locally on consumer CPU hardware via ONNX Runtime Web WASM with SIMD optimization inside a dedicated Web Worker, maintaining >= 20-30 FPS without main thread stutter.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — PyTorch Alphabet MLP Training, Symmetric Hand Augmentation & ONNX Parity Export
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md — Web Worker WASM Inference Engine, Drop-Frame Pipeline & Zero-Presence Bypass
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md — Real-Time Letter Recognition Card, Sensitivity Slider & Dashboard Integration
 **UI hint**: yes
 
 ### Phase 3: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
@@ -110,7 +120,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 3/3 | Complete    | 2026-11-24 |
-| 2. Static Alphabet Modeling & CPU Browser Inference | 0/TBD | Not started | - |
+| 2. Static Alphabet Modeling & CPU Browser Inference | 0/3 | Not started | - |
 | 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 0/TBD | Not started | - |
 | 4. Isolated Vocabulary Recognition | 0/TBD | Not started | - |
 | 5. Intermediate Representation & Guardrailed LLM Interpretation | 0/TBD | Not started | - |
