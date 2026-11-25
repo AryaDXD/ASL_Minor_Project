@@ -43,7 +43,7 @@ Plans:
 **UI hint**: yes
 
 ### Phase 2: Static Alphabet Modeling & CPU Browser Inference
-**Goal**: User can hold static ASL alphabet handshapes in front of the camera and receive immediate, confident letter classifications on CPU without UI lag, while resting or uncertain poses are detected as idle.
+**Goal**: As a user, I want to hold static ASL alphabet handshapes in front of the camera, so that I receive immediate, confident letter classifications on CPU without UI lag while resting or uncertain poses are detected as idle.
 **Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: ALP-01, ALP-03, DEP-01, DEP-02
@@ -51,17 +51,17 @@ Plans:
   1. User holding any of the 24 static ASL alphabet handshapes (A–Z excluding J and Z) receives an immediate predicted letter and confidence score rendered in the UI.
   2. User lowering their hands or holding ambiguous/transitional handshapes causes the system to enter an idle or uncertain state (< 0.70 confidence) without firing false letter classifications.
   3. Neural network inference executes locally on consumer CPU hardware via ONNX Runtime Web WASM with SIMD optimization inside a dedicated Web Worker, maintaining >= 20-30 FPS without main thread stutter.
-**Plans**: 3 plans
+**Plans**: 3/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md — PyTorch Alphabet MLP Training, Symmetric Hand Augmentation & ONNX Parity Export
+- [x] 02-01-PLAN.md — PyTorch Alphabet MLP Training, Symmetric Hand Augmentation & ONNX Parity Export
 
-**Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-02-PLAN.md — Web Worker WASM Inference Engine, Drop-Frame Pipeline & Zero-Presence Bypass
+**Wave 2** *(blocked on Wave 2 completion)*
+- [x] 02-02-PLAN.md — Web Worker WASM Inference Engine, Drop-Frame Pipeline & Zero-Presence Bypass
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-03-PLAN.md — Real-Time Letter Recognition Card, Sensitivity Slider & Dashboard Integration
+- [x] 02-03-PLAN.md — Real-Time Letter Recognition Card, Sensitivity Slider & Dashboard Integration
 **UI hint**: yes
 
 ### Phase 3: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
@@ -120,7 +120,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 3/3 | Complete    | 2026-11-24 |
-| 2. Static Alphabet Modeling & CPU Browser Inference | 0/3 | Not started | - |
+| 2. Static Alphabet Modeling & CPU Browser Inference | 3/3 | Complete    | 2026-11-25 |
 | 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 0/TBD | Not started | - |
 | 4. Isolated Vocabulary Recognition | 0/TBD | Not started | - |
 | 5. Intermediate Representation & Guardrailed LLM Interpretation | 0/TBD | Not started | - |
