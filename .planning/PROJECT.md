@@ -12,20 +12,19 @@ A reproducible, honest end-to-end perception-to-deployment pipeline connecting w
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ **CAM-01**: Browser webcam capture with user permissions, device selection, and start/stop controls — Phase 1
+- ✓ **LND-01**: MediaPipe Hand Landmarker extraction for up to 2 hands in JavaScript with debug landmark visualization — Phase 1
+- ✓ **LND-02**: Deterministic landmark normalization pipeline ensuring parity between Python training and browser inference — Phase 1
+- ✓ **ALP-01**: Static ASL alphabet classification (A–Z excluding dynamic letters) using normalized landmark features — Phase 2
+- ✓ **DEP-01**: Browser-based CPU deployment using ONNX Runtime Web (WASM) and MediaPipe Tasks Vision JS without Python requirements for end users — Phase 2
 
 ### Active
 
-- [ ] **CAM-01**: Browser webcam capture with user permissions, device selection, and start/stop controls
-- [ ] **LND-01**: MediaPipe Hand Landmarker extraction for up to 2 hands in JavaScript with debug landmark visualization
-- [ ] **LND-02**: Deterministic landmark normalization pipeline ensuring parity between Python training and browser inference
-- [ ] **ALP-01**: Static ASL alphabet classification (A–Z excluding dynamic letters) using normalized landmark features
 - [ ] **ALP-02**: Dynamic letter classification for J and Z using temporal sequence modeling
 - [ ] **BUF-01**: Stateful fingerspelling buffer with duplicate suppression, stable-duration voting, SPACE, DELETE, CLEAR, and manual correction
 - [ ] **SGN-01**: Isolated vocabulary sign classification from bounded temporal clips on WLASL100 baseline with unknown/other rejection
 - [ ] **INT-01**: Structured intermediate JSON representation separating visual recognition predictions from language interpretation
 - [ ] **LLM-01**: FastAPI backend endpoint with constrained LLM prompt for gloss-to-English interpretation, keeping API keys secure
-- [ ] **DEP-01**: Browser-based CPU deployment using ONNX Runtime Web (WASM) and MediaPipe Tasks Vision JS without Python requirements for end users
 - [ ] **EVAL-01**: Rigorous evaluation protocol reporting per-class metrics, confusion matrices, signer generalization, CER/WER, and CPU latency/FPS
 - [ ] **DOC-01**: Dataset provenance tracking with DATASET_CARD.md documentation and reproducible training/split pipelines
 
@@ -60,11 +59,12 @@ A reproducible, honest end-to-end perception-to-deployment pipeline connecting w
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Hand landmarks as primary initial visual representation | Low computational overhead, privacy-preserving, runs efficiently on CPU | — Pending |
-| Separate static alphabet model from temporal dynamic model (J/Z) | J and Z require movement trajectory and cannot be accurately classified from static single-frame poses | — Pending |
+| Hand landmarks as primary initial visual representation | Low computational overhead, privacy-preserving, runs efficiently on CPU | ✓ Validated — Phase 1–2 (96.52% Macro-F1 across 25 static classes) |
+| Separate static alphabet model from temporal dynamic model (J/Z) | J and Z require movement trajectory and cannot be accurately classified from static single-frame poses | ✓ Static branch validated (Phase 2); dynamic J/Z queued for Phase 3 |
 | Structured intermediate JSON before LLM translation | Decouples computer vision errors from LLM hallucinations; preserves raw recognized sequence | — Pending |
-| PyTorch training offline, ONNX Runtime Web (WASM) for browser inference | Leverage NVIDIA GPU for training while ensuring universal, zero-install CPU deployment in browser | — Pending |
-| Client-side MediaPipe Tasks Vision JS + Web Workers | Eliminates server video streaming latency and preserves user privacy | — Pending |
+| PyTorch training offline, ONNX Runtime Web (WASM) for browser inference | Leverage NVIDIA GPU for training while ensuring universal, zero-install CPU deployment in browser | ✓ Validated — Phase 2 (Opset 17 parity < 1e-5, single-thread WASM SIMD) |
+| Client-side MediaPipe Tasks Vision JS + Web Workers | Eliminates server video streaming latency and preserves user privacy | ✓ Validated — Phase 1–2 (sub-10ms worker inference + zero-streaming) |
+| Partition unique source images before symmetric hand mirroring | Prevents mirrored twin leakage between train and test splits while preserving handedness invariance | ✓ Validated — Phase 2 (96.52% Macro-F1 on leak-free split) |
 
 ## Evolution
 
@@ -84,4 +84,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-24 after initialization*
+*Last updated: 2026-11-25 after Phase 2*

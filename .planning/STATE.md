@@ -1,13 +1,13 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 02
-current_phase_name: Static Alphabet Modeling & CPU Browser Inference
-status: completed
-stopped_at: Phase 02 execution and verification complete, ready for UAT / Phase 03
-last_updated: "2026-11-25T07:20:00.000Z"
+current_phase: 3
+current_phase_name: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
+status: planning
+stopped_at: Phase 02 complete, ready to plan Phase 3
+last_updated: "2026-11-25T13:05:52.626Z"
 last_activity: 2026-11-25
-last_activity_desc: Phase 02 execution and verification complete
-state_head: 3fe1653
+last_activity_desc: Phase 02 complete, transitioned to Phase 3
+state_head: 7ca7d5eb7a1b387e6b32406d09124397fe8991b6
 progress:
   total_phases: 6
   completed_phases: 2
@@ -20,24 +20,24 @@ progress:
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updated 2026-11-24)
+See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updated 2026-11-25)
 
 **Core value:** A reproducible, honest end-to-end perception-to-deployment pipeline connecting webcam landmark extraction, static and temporal sign recognition, sequence decoding, and CPU browser inference with server-side LLM interpretation.
-**Current focus:** Phase 02 — Static Alphabet Modeling & CPU Browser Inference (Complete)
+**Current focus:** Phase 03 — Stateful Fingerspelling Buffer & Dynamic Letter Recognition
 
 ## Current Position
 
-Phase: 02 (Static Alphabet Modeling & CPU Browser Inference) — COMPLETE
-Plan: 3 of 3 complete
-Status: Ready for UAT / Phase 03
-Last activity: 2026-11-25 — Phase 02 execution and verification complete
+Phase: 3 — Stateful Fingerspelling Buffer & Dynamic Letter Recognition
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-25 — Phase 02 complete, transitioned to Phase 3
 
-Progress: [████░░░░░░] 33%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
+- Total plans completed: 6
 - Average duration: 0 min
 - Total execution time: 0.0 hours
 
@@ -52,6 +52,7 @@ Progress: [████░░░░░░] 33%
 | 5. Intermediate Representation & Guardrailed LLM Interpretation | - | - | - |
 | 6. Signer-Independent Academic Evaluation & Provenance | - | - | - |
 | 01 | 3 | - | - |
+| 02 | 3 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: None yet
@@ -87,6 +88,10 @@ Recent decisions affecting current work:
 - [Phase 01]: Monotonically increasing timestamps enforced before calling detectForVideo preventing runtime crashes
 - [Phase 01]: SkeletonOverlay canvas mirrored via scaleX(-1) matching video container with high-contrast emerald/cyan palettes
 - [Phase 01]: Live normalization inspector debug panel exposes presence flags, d_palm, and origin check
+- [Phase 02]: Partition unique source samples BEFORE symmetric mirroring ($x \to -x$, Slot 0/1 swap) preventing train/test twin leakage (96.52% Macro-F1 across 25 static classes)
+- [Phase 02]: Export AlphabetMLP to ONNX Opset 17 (dynamic batch, max diff 5.72e-6) executed in dedicated Web Worker via single-thread WASM SIMD (`numThreads = 1`)
+- [Phase 02]: Hardware zero-presence bypass (indices 63 & 127) and non-blocking drop-frame backpressure preserve 30 FPS responsiveness without UI stutter
+- [Phase 02]: Vite `/wasm/` middleware confined with path traversal checks and Python deps pinned with SHA-256 lockfile (`requirements-lock.txt`, `02-SECURITY.md` verified)
 
 ### Pending Todos
 
@@ -106,6 +111,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-24T15:21:48.409Z
-Stopped at: Phase 01 complete, ready to plan Phase 2
+Last session: 2026-11-25T13:06:00.000Z
+Stopped at: Phase 02 complete, ready to plan Phase 3
 Resume file: None

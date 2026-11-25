@@ -11,7 +11,7 @@ The ASL Interpreter delivers an academic, privacy-preserving machine learning sy
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 1: Camera Ingestion, Landmark Perception & Normalization Pipeline** - Horizontal mirrored video capture, client-side 21 3D hand tracking, zero-streaming privacy enforcement, and deterministic normalization with cross-language parity (completed 2026-11-24)
-- [ ] **Phase 2: Static Alphabet Modeling & CPU Browser Inference** - PyTorch training, ONNX Opset 17 export, and real-time WASM CPU inference for 24 static letters with idle rejection
+- [x] **Phase 2: Static Alphabet Modeling & CPU Browser Inference** - PyTorch training, ONNX Opset 17 export, and real-time WASM CPU inference for 24 static letters with idle rejection (completed 2026-11-25)
 - [ ] **Phase 3: Stateful Fingerspelling Buffer & Dynamic Letter Recognition** - Sliding-window voting decoder, refractory debouncing, buffer editing controls, and temporal modeling for J and Z
 - [ ] **Phase 4: Isolated Vocabulary Recognition** - Bounded clip recognition for WLASL100 core vocabulary using Push-to-Sign boundary controls and out-of-vocabulary rejection
 - [ ] **Phase 5: Intermediate Representation & Guardrailed LLM Interpretation** - Structured intermediate JSON schema, secure FastAPI proxy, constrained few-shot English translation, and Web Speech TTS
@@ -51,7 +51,7 @@ Plans:
   1. User holding any of the 24 static ASL alphabet handshapes (A–Z excluding J and Z) receives an immediate predicted letter and confidence score rendered in the UI.
   2. User lowering their hands or holding ambiguous/transitional handshapes causes the system to enter an idle or uncertain state (< 0.70 confidence) without firing false letter classifications.
   3. Neural network inference executes locally on consumer CPU hardware via ONNX Runtime Web WASM with SIMD optimization inside a dedicated Web Worker, maintaining >= 20-30 FPS without main thread stutter.
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**

@@ -24,9 +24,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Alphabet & Dynamic Letter Recognition
 
-- [ ] **ALP-01**: System classifies 24 static ASL alphabet letters (A–Z excluding J and Z) from normalized hand landmarks with predicted label and confidence score
+- [x] **ALP-01**: System classifies 24 static ASL alphabet letters (A–Z excluding J and Z) from normalized hand landmarks with predicted label and confidence score
 - [ ] **ALP-02**: System recognizes dynamic letters J and Z using a temporal trajectory sequence model over a rolling multi-frame window
-- [ ] **ALP-03**: System detects an idle or uncertain state when confidence falls below threshold (< 0.70) or hands are lowered, preventing spurious letter classifications
+- [x] **ALP-03**: System detects an idle or uncertain state when confidence falls below threshold (< 0.70) or hands are lowered, preventing spurious letter classifications
 
 ### Stateful Sequence Decoding & Word Construction
 
@@ -51,8 +51,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Browser CPU Deployment & Performance
 
-- [ ] **DEP-01**: Model inference executes locally in the web browser on consumer CPU hardware using ONNX Runtime Web WASM with SIMD optimization
-- [ ] **DEP-02**: MediaPipe landmark extraction and ONNX model evaluation run in a dedicated Web Worker to maintain UI fluidity at >= 20-30 FPS without main thread blocking
+- [x] **DEP-01**: Model inference executes locally in the web browser on consumer CPU hardware using ONNX Runtime Web WASM with SIMD optimization
+- [x] **DEP-02**: MediaPipe landmark extraction and ONNX model evaluation run in a dedicated Web Worker to maintain UI fluidity at >= 20-30 FPS without main thread blocking
 - [x] **DEP-03**: System enforces zero video streaming: raw camera frames never leave local browser memory and are garbage collected immediately
 
 ### Academic Evaluation & Provenance
@@ -113,9 +113,9 @@ Which phases cover which requirements. Populated during roadmap creation.
 | LND-02 | Phase 1 | Complete |
 | LND-03 | Phase 1 | Complete |
 | LND-04 | Phase 1 | Complete |
-| ALP-01 | Phase 2 | Pending |
+| ALP-01 | Phase 2 | Complete |
 | ALP-02 | Phase 3 | Pending |
-| ALP-03 | Phase 2 | Pending |
+| ALP-03 | Phase 2 | Complete |
 | BUF-01 | Phase 3 | Pending |
 | BUF-02 | Phase 3 | Pending |
 | BUF-03 | Phase 3 | Pending |
@@ -128,8 +128,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | LLM-02 | Phase 5 | Pending |
 | LLM-03 | Phase 5 | Pending |
 | TTS-01 | Phase 5 | Pending |
-| DEP-01 | Phase 2 | Pending |
-| DEP-02 | Phase 2 | Pending |
+| DEP-01 | Phase 2 | Complete |
+| DEP-02 | Phase 2 | Complete |
 | DEP-03 | Phase 1 | Complete |
 | EVAL-01 | Phase 6 | Pending |
 | EVAL-02 | Phase 6 | Pending |
