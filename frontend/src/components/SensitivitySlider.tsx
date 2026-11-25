@@ -52,7 +52,7 @@ export const SensitivitySlider: React.FC<SensitivitySliderProps> = ({
         <button
           type="button"
           onClick={() => onChange(DEFAULT_SENSITIVITY_THRESHOLD)}
-          disabled={disabled || value === DEFAULT_SENSITIVITY_THRESHOLD}
+          disabled={disabled || Math.abs(value - DEFAULT_SENSITIVITY_THRESHOLD) < 1e-4}
           title="Reset sensitivity threshold to 70%"
           aria-label="Reset sensitivity threshold to default"
           className="p-1 text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:hover:text-slate-400 transition"

@@ -28,7 +28,7 @@ def load_dataset_partition(npz_path: Path) -> Tuple[torch.Tensor, torch.Tensor, 
     if not npz_path.exists():
         raise FileNotFoundError(f"Feature archive not found at {npz_path}")
 
-    data = np.load(npz_path, allow_pickle=True)
+    data = np.load(npz_path, allow_pickle=False)
     features = torch.from_numpy(data["features"]).float()
     labels = torch.from_numpy(data["labels"]).long()
     classes = [str(c) for c in data["classes"]]
@@ -137,7 +137,7 @@ def train_alphabet_model(
         model = model.to(device)
 
     return model, {
-        "best_epoch": float(best_epoch),
+        "best_epoch": int(best_epoch),
         "best_val_loss": float(best_val_loss),
     }
 

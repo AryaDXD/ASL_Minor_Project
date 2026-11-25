@@ -8,6 +8,7 @@ export interface LiveAlphabetCardProps {
   isReady: boolean;
   error: string | null;
   className?: string;
+  isCameraActive?: boolean;
 }
 
 export const LiveAlphabetCard: React.FC<LiveAlphabetCardProps> = ({
@@ -15,6 +16,7 @@ export const LiveAlphabetCard: React.FC<LiveAlphabetCardProps> = ({
   isReady,
   error,
   className = '',
+  isCameraActive,
 }) => {
   const { predictedLabel, confidence, runnerUps, isIdle, latencyMs } = result;
 
@@ -43,9 +45,8 @@ export const LiveAlphabetCard: React.FC<LiveAlphabetCardProps> = ({
 
   const theme = getConfidenceTheme(confidence);
 
-  // Distinguish empty / zero-presence idle from sub-threshold uncertain
+  // Distinguish empty / zero-presence idle from sub-threshold uncertain (WR-06 fix)
   const isUncertain =
-    predictedLabel === 'UNCERTAIN' ||
     (isIdle && confidence > 0) ||
     (!isIdle && predictedLabel === null && confidence > 0);
 
@@ -78,6 +79,10 @@ export const LiveAlphabetCard: React.FC<LiveAlphabetCardProps> = ({
             <AlertCircle className="w-6 h-6 mb-1 text-rose-500" />
             <span>{`Inference Error: ${error}`}</span>
           </div>
+        ) : isCameraActive === false ? (
+          <span className="text-xs text-slate-500" data-testid="recognition-standby">
+            Camera Standby
+          </span>
         ) : !isReady ? (
           <span className="text-xs text-slate-500 animate-pulse" data-testid="recognition-loading">
             Initializing WASM Engine...

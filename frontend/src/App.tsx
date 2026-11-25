@@ -260,6 +260,7 @@ export const App: React.FC = () => {
             result={alphabetResult}
             isReady={isClassifierReady}
             error={classifierError}
+            isCameraActive={cameraStatus === 'active'}
           />
 
           {/* D-04: Sensitivity Slider Control */}

@@ -88,9 +88,18 @@ export class AlphabetClassifierController {
   public handleWorkerMessage(msg: WorkerOutMessage) {
     if (msg.type === 'READY') {
       this.isReady = true;
+      this.currentError = null;
+      // WR-02 Fix: synchronize current threshold if altered before READY
+      if (this.worker && this.currentThreshold !== DEFAULT_SENSITIVITY_THRESHOLD) {
+        this.worker.postMessage({
+          type: 'SET_THRESHOLD',
+          threshold: this.currentThreshold,
+        } satisfies WorkerInMessage);
+      }
       this.notify();
     } else if (msg.type === 'RESULT') {
       this.isBusy = false;
+      this.currentError = null; // WR-01 Fix: clear transient error on successful result
       this.currentResult = msg.result;
       this.notify();
     } else if (msg.type === 'ERROR') {

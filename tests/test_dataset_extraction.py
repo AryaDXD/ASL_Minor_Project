@@ -109,3 +109,29 @@ def test_mirror_normalized_tensor_empty():
     mirrored = mirror_normalized_tensor(tensor)
     assert mirrored.shape == (FEATURE_VECTOR_SIZE,)
     assert np.all(mirrored == 0.0)
+
+
+def test_extract_features_from_image_idle_class(monkeypatch):
+    """Verify that extract_features_from_image returns zeros for idle/nothing when no landmarks detected."""
+    from scripts import extract_landmarks
+
+    class MockDetector:
+        def detect(self, mp_image):
+            class MockResult:
+                hand_landmarks = []
+                handedness = []
+            return MockResult()
+
+    monkeypatch.setattr(extract_landmarks, "_worker_detector", MockDetector())
+    # Mock mp.Image.create_from_file
+    monkeypatch.setattr(extract_landmarks.mp.Image, "create_from_file", lambda p: None)
+
+    # For idle class, empty detection must return zeros with shape (128,)
+    tensor = extract_landmarks.extract_features_from_image("dummy_path.jpg", is_idle_class=True)
+    assert tensor is not None
+    assert tensor.shape == (FEATURE_VECTOR_SIZE,)
+    assert np.all(tensor == 0.0)
+
+    # For active class, empty detection must return None (discard sample)
+    active_tensor = extract_landmarks.extract_features_from_image("dummy_path.jpg", is_idle_class=False)
+    assert active_tensor is None

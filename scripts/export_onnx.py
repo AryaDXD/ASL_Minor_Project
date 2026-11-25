@@ -53,6 +53,7 @@ def export_and_verify(
     checkpoint_path: Path,
     onnx_output_path: Path,
     classes_json_path: Path,
+    metrics_path: Optional[Path] = None,
     classes: Optional[List[str]] = None,
     tolerance: float = 1e-5,
     num_test_vectors: int = 50,
@@ -62,7 +63,13 @@ def export_and_verify(
     checks model integrity, verifies strict numerical parity, and writes classes json.
     """
     if classes is None:
-        classes = TARGET_CLASSES
+        if metrics_path and metrics_path.exists():
+            with open(metrics_path, "r", encoding="utf-8") as f:
+                saved_metrics = json.load(f)
+                if "classes" in saved_metrics:
+                    classes = saved_metrics["classes"]
+        if classes is None:
+            classes = TARGET_CLASSES
 
     if not checkpoint_path.exists():
         raise FileNotFoundError(f"PyTorch checkpoint not found at {checkpoint_path}")
@@ -134,6 +141,12 @@ def parse_args() -> argparse.Namespace:
         help="Path to trained PyTorch .pth checkpoint",
     )
     parser.add_argument(
+        "--metrics-path",
+        type=Path,
+        default=Path("data/models/alphabet_mlp_metrics.json"),
+        help="Path to training metrics JSON containing canonical classes metadata",
+    )
+    parser.add_argument(
         "--onnx-output",
         type=Path,
         default=Path("frontend/public/models/alphabet_mlp.onnx"),
@@ -158,6 +171,7 @@ if __name__ == "__main__":
     args = parse_args()
     export_and_verify(
         checkpoint_path=args.checkpoint,
+        metrics_path=args.metrics_path,
         onnx_output_path=args.onnx_output,
         classes_json_path=args.classes_output,
         tolerance=args.tolerance,

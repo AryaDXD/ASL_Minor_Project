@@ -15,6 +15,9 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+# Configure matplotlib temporary dir before importing mediapipe (WR-03)
+os.environ.setdefault("MPLCONFIGDIR", "/tmp")
+
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks import python
@@ -43,8 +46,6 @@ _worker_detector: Optional[vision.HandLandmarker] = None
 def init_worker(model_path: str) -> None:
     """Initialize a MediaPipe HandLandmarker in each worker process."""
     global _worker_detector
-    # Configure matplotlib temporary dir if needed
-    os.environ.setdefault("MPLCONFIGDIR", "/tmp")
     base_options = python.BaseOptions(model_asset_path=model_path)
     options = vision.HandLandmarkerOptions(base_options=base_options, num_hands=2)
     _worker_detector = vision.HandLandmarker.create_from_options(options)
@@ -196,24 +197,20 @@ def extract_dataset(
 
             print(f"  Class [{class_idx:02d}] '{class_name}': extracted {len(valid_class_tensors)} valid samples.")
 
-            # Append original and mirrored twin (D-03)
+            # Append unique source tensors only (CR-01: partition BEFORE augmentation)
             for tensor in valid_class_tensors:
                 all_features.append(tensor)
-                all_labels.append(class_idx)
-
-                mirrored = mirror_normalized_tensor(tensor)
-                all_features.append(mirrored)
                 all_labels.append(class_idx)
 
     features_arr = np.array(all_features, dtype=np.float32)
     labels_arr = np.array(all_labels, dtype=np.int64)
     classes_arr = np.array(TARGET_CLASSES)
 
-    print(f"\nTotal extracted samples (with D-03 mirroring): {len(features_arr)}")
-    print(f"Feature matrix shape: {features_arr.shape}, Labels shape: {labels_arr.shape}")
+    print(f"\nTotal unique extracted source samples: {len(features_arr)}")
+    print(f"Source feature matrix shape: {features_arr.shape}, Labels shape: {labels_arr.shape}")
 
-    # Stratified Train (70%), Validation (15%), Test (15%) splits
-    train_x, temp_x, train_y, temp_y = train_test_split(
+    # CR-01: Stratified Train (70%), Validation (15%), Test (15%) splits on SOURCE images BEFORE augmentation
+    train_src, temp_src, train_lbl, temp_lbl = train_test_split(
         features_arr,
         labels_arr,
         test_size=0.30,
@@ -221,13 +218,27 @@ def extract_dataset(
         stratify=labels_arr,
     )
 
-    val_x, test_x, val_y, test_y = train_test_split(
-        temp_x,
-        temp_y,
+    val_src, test_src, val_lbl, test_lbl = train_test_split(
+        temp_src,
+        temp_lbl,
         test_size=0.50,
         random_state=seed,
-        stratify=temp_y,
+        stratify=temp_lbl,
     )
+
+    # Apply D-03 symmetric mirroring independently within each partition
+    def augment_partition(x: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        aug_x, aug_y = [], []
+        for tensor, label in zip(x, y):
+            aug_x.append(tensor)
+            aug_y.append(label)
+            aug_x.append(mirror_normalized_tensor(tensor))
+            aug_y.append(label)
+        return np.array(aug_x, dtype=np.float32), np.array(aug_y, dtype=np.int64)
+
+    train_x, train_y = augment_partition(train_src, train_lbl)
+    val_x, val_y = augment_partition(val_src, val_lbl)
+    test_x, test_y = augment_partition(test_src, test_lbl)
 
     # Save to data/features/
     train_path = output_dir / "alphabet_train.npz"
@@ -238,10 +249,10 @@ def extract_dataset(
     np.savez_compressed(val_path, features=val_x, labels=val_y, classes=classes_arr)
     np.savez_compressed(test_path, features=test_x, labels=test_y, classes=classes_arr)
 
-    print(f"Saved stratified splits to {output_dir}:")
-    print(f"  Train:      {len(train_x)} samples -> {train_path}")
-    print(f"  Validation: {len(val_x)} samples -> {val_path}")
-    print(f"  Test:       {len(test_x)} samples -> {test_path}")
+    print(f"Saved leak-free stratified splits to {output_dir} (with D-03 mirroring per partition):")
+    print(f"  Train:      {len(train_x)} samples ({len(train_src)} source) -> {train_path}")
+    print(f"  Validation: {len(val_x)} samples ({len(val_src)} source) -> {val_path}")
+    print(f"  Test:       {len(test_x)} samples ({len(test_src)} source) -> {test_path}")
 
     return len(train_x), len(val_x), len(test_x)
 

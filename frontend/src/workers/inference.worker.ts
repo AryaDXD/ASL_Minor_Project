@@ -66,15 +66,21 @@ export function rankCandidates(
   indexed.sort((a, b) => b.prob - a.prob);
 
   const top1 = indexed[0] ?? { label: 'nothing', prob: 0 };
-  const runnerUps: RunnerUpCandidate[] = indexed.slice(1, 4).map((c) => ({
-    label: c.label,
-    probability: Math.round(c.prob * 100) / 100,
-  }));
-
   const confidence = Math.round(top1.prob * 100) / 100;
   // Decision D-04 and ALP-03:
   // Predictions below threshold or predicting the 'nothing' class are mapped to Idle
   const isIdle = top1.label === 'nothing' || confidence < threshold;
+
+  // CR-02 Fix: When sub-threshold, top1 is not accepted as predictedLabel.
+  // Including top1 in runnerUps (indices 0..2) guarantees the user can still see the most probable
+  // candidate in runner-ups disambiguation rather than discarding it.
+  const runnerUps: RunnerUpCandidate[] = (isIdle && top1.label !== 'nothing'
+    ? indexed.slice(0, 3)
+    : indexed.slice(1, 4)
+  ).map((c) => ({
+    label: c.label,
+    probability: Math.round(c.prob * 100) / 100,
+  }));
 
   return {
     top1,
