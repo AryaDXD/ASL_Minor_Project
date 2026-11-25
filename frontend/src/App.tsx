@@ -126,28 +126,26 @@ export const App: React.FC = () => {
 
           {/* MediaPipe Landmarker Status Badge */}
           <div
-            className={`px-3 py-1 rounded-full text-xs font-medium border ${
-              isLandmarkerReady
-                ? 'bg-cyan-950/60 border-cyan-700 text-cyan-300'
-                : isLandmarkerLoading
+            className={`px-3 py-1 rounded-full text-xs font-medium border ${isLandmarkerReady
+              ? 'bg-cyan-950/60 border-cyan-700 text-cyan-300'
+              : isLandmarkerLoading
                 ? 'bg-amber-950/60 border-amber-700 text-amber-300 animate-pulse'
                 : 'bg-slate-800 border-slate-700 text-slate-400'
-            }`}
+              }`}
           >
             {isLandmarkerReady ? 'MediaPipe Ready' : 'Loading Model...'}
           </div>
 
           {/* Camera Status Badge */}
           <div
-            className={`px-3 py-1 rounded-full text-xs font-medium border ${
-              cameraStatus === 'active'
-                ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                : cameraStatus === 'requesting'
+            className={`px-3 py-1 rounded-full text-xs font-medium border ${cameraStatus === 'active'
+              ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+              : cameraStatus === 'requesting'
                 ? 'bg-amber-950/60 border-amber-700 text-amber-300 animate-pulse'
                 : cameraStatus === 'error'
-                ? 'bg-rose-950/60 border-rose-700 text-rose-300'
-                : 'bg-slate-800 border-slate-700 text-slate-300'
-            }`}
+                  ? 'bg-rose-950/60 border-rose-700 text-rose-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-300'
+              }`}
           >
             {cameraStatus === 'active' && 'Camera Live'}
             {cameraStatus === 'requesting' && 'Connecting Camera...'}
@@ -170,11 +168,10 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowSkeleton(!showSkeleton)}
-                className={`px-2.5 py-1 text-xs rounded border transition flex items-center space-x-1.5 ${
-                  showSkeleton
-                    ? 'bg-indigo-950/80 hover:bg-indigo-900 border-indigo-700 text-indigo-300'
-                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-400'
-                }`}
+                className={`px-2.5 py-1 text-xs rounded border transition flex items-center space-x-1.5 ${showSkeleton
+                  ? 'bg-indigo-950/80 hover:bg-indigo-900 border-indigo-700 text-indigo-300'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-400'
+                  }`}
                 title={showSkeleton ? 'Hide skeleton overlay' : 'Show skeleton overlay'}
                 aria-label="Toggle skeleton overlay"
               >
@@ -309,11 +306,10 @@ export const App: React.FC = () => {
                   <div className="grid grid-cols-2 gap-3">
                     {/* Left Hand Slot */}
                     <div
-                      className={`p-3 rounded-lg border flex items-center justify-between ${
-                        isLeftPresent
-                          ? 'bg-cyan-950/40 border-cyan-800/80 text-cyan-200'
-                          : 'bg-slate-950/50 border-slate-800 text-slate-500'
-                      }`}
+                      className={`p-3 rounded-lg border flex items-center justify-between ${isLeftPresent
+                        ? 'bg-cyan-950/40 border-cyan-800/80 text-cyan-200'
+                        : 'bg-slate-950/50 border-slate-800 text-slate-500'
+                        }`}
                       data-testid="hand-presence-left"
                     >
                       <div className="flex items-center space-x-2">
@@ -331,11 +327,10 @@ export const App: React.FC = () => {
 
                     {/* Right Hand Slot */}
                     <div
-                      className={`p-3 rounded-lg border flex items-center justify-between ${
-                        isRightPresent
-                          ? 'bg-emerald-950/40 border-emerald-800/80 text-emerald-200'
-                          : 'bg-slate-950/50 border-slate-800 text-slate-500'
-                      }`}
+                      className={`p-3 rounded-lg border flex items-center justify-between ${isRightPresent
+                        ? 'bg-emerald-950/40 border-emerald-800/80 text-emerald-200'
+                        : 'bg-slate-950/50 border-slate-800 text-slate-500'
+                        }`}
                       data-testid="hand-presence-right"
                     >
                       <div className="flex items-center space-x-2">
