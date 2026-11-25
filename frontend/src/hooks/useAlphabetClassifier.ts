@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState } from 'react';
+import type {
+  ClassificationResult,
+  WorkerInMessage,
+  WorkerOutMessage,
+} from '../types/inference';
+import { DEFAULT_SENSITIVITY_THRESHOLD } from '../types/inference';
+
+export interface UseAlphabetClassifierOptions {
+  modelUrl?: string;
+  classesUrl?: string;
+  threshold?: number;
+  enabled?: boolean;
+}
+
+export interface UseAlphabetClassifierReturn {
+  isReady: boolean;
+  error: string | null;
+  result: ClassificationResult;
+}
+
+export const INITIAL_IDLE_RESULT: ClassificationResult = {
+  predictedLabel: null,
+  confidence: 0,
+  runnerUps: [],
+  isIdle: true,
+  latencyMs: 0,
+};
+
+/**
+ * Controller class managing Web Worker communication, drop-frame backpressure (Decision D-08),
+ * hardware zero-presence bypass (Decision D-05), and threshold synchronization (Decision D-04).
+ * Decoupled from React DOM rendering for high-reliability unit testability and UI thread safety.
+ */
+export class AlphabetClassifierController {
+  private worker: Worker | null = null;
+  private isBusy = false;
+  private isReady = false;
+  private currentThreshold: number;
+  private modelUrl: string;
+  private classesUrl: string;
+  private onStateChange?: (state: {
+    isReady: boolean;
+    error: string | null;
+    result: ClassificationResult;
+  }) => void;
+  private currentResult: ClassificationResult = { ...INITIAL_IDLE_RESULT };
+  private currentError: string | null = null;
+
+  constructor(
+    options: UseAlphabetClassifierOptions = {},
+    workerFactory?: () => Worker,
+    onStateChange?: (state: {
+      isReady: boolean;
+      error: string | null;
+      result: ClassificationResult;
+    }) => void
+  ) {
+    this.currentThreshold = options.threshold ?? DEFAULT_SENSITIVITY_THRESHOLD;
+    this.modelUrl = options.modelUrl ?? '/models/alphabet_mlp.onnx';
+    this.classesUrl = options.classesUrl ?? '/models/alphabet_classes.json';
+    this.onStateChange = onStateChange;
+
+    if (options.enabled !== false && workerFactory) {
+      this.initWorker(workerFactory);
+    }
+  }
+
+  public initWorker(workerFactory: () => Worker) {
+    try {
+      this.worker = workerFactory();
+      this.worker.onmessage = (e: MessageEvent<WorkerOutMessage>) =>
+        this.handleWorkerMessage(e.data);
+      this.worker.onerror = (e: ErrorEvent) => this.handleWorkerError(e);
+
+      this.worker.postMessage({
+        type: 'INIT',
+        modelUrl: this.modelUrl,
+        classesUrl: this.classesUrl,
+        threshold: this.currentThreshold,
+      } satisfies WorkerInMessage);
+    } catch (err) {
+      this.currentError = err instanceof Error ? err.message : String(err);
+      this.notify();
+    }
+  }
+
+  public handleWorkerMessage(msg: WorkerOutMessage) {
+    if (msg.type === 'READY') {
+      this.isReady = true;
+      this.notify();
+    } else if (msg.type === 'RESULT') {
+      this.isBusy = false;
+      this.currentResult = msg.result;
+      this.notify();
+    } else if (msg.type === 'ERROR') {
+      this.isBusy = false;
+      this.currentError = msg.error;
+      this.notify();
+    }
+  }
+
+  public handleWorkerError(e: ErrorEvent) {
+    this.isBusy = false;
+    this.currentError = e.message || 'Worker runtime error';
+    this.notify();
+  }
+
+  public setThreshold(threshold: number) {
+    if (this.currentThreshold === threshold) return;
+    this.currentThreshold = threshold;
+    if (this.worker && this.isReady) {
+      this.worker.postMessage({
+        type: 'SET_THRESHOLD',
+        threshold,
+      } satisfies WorkerInMessage);
+    }
+  }
+
+  /**
+   * Evaluates landmark tensor through non-blocking drop-frame backpressure and zero-presence bypass.
+   * Returns true if frame was dispatched to Web Worker, false if bypassed or dropped.
+   */
+  public processFrame(tensor: Float32Array): boolean {
+    if (!this.isReady || !this.worker) {
+      return false;
+    }
+
+    if (!tensor || tensor.length !== 128) {
+      return false;
+    }
+
+    // Decision D-05: Main-thread instant hardware zero-presence bypass
+    const slot0Present = tensor[63] === 1.0;
+    const slot1Present = tensor[127] === 1.0;
+
+    if (!slot0Present && !slot1Present) {
+      if (!this.currentResult.isIdle) {
+        this.currentResult = { ...INITIAL_IDLE_RESULT };
+        this.notify();
+      }
+      return false; // Bypassed worker dispatch
+    }
+
+    // Decision D-08: Non-blocking drop-frame backpressure
+    if (this.isBusy) {
+      return false; // Dropped frame because worker is busy evaluating
+    }
+
+    this.isBusy = true;
+    this.worker.postMessage({
+      type: 'CLASSIFY',
+      tensor,
+    } satisfies WorkerInMessage);
+    return true; // Dispatched to worker
+  }
+
+  public terminate() {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.isBusy = false;
+    this.isReady = false;
+  }
+
+  public getIsBusy(): boolean {
+    return this.isBusy;
+  }
+
+  public getIsReady(): boolean {
+    return this.isReady;
+  }
+
+  public getResult(): ClassificationResult {
+    return this.currentResult;
+  }
+
+  public getError(): string | null {
+    return this.currentError;
+  }
+
+  private notify() {
+    if (this.onStateChange) {
+      this.onStateChange({
+        isReady: this.isReady,
+        error: this.currentError,
+        result: this.currentResult,
+      });
+    }
+  }
+}
+
+/**
+ * React hook coordinating the alphabet classifier Web Worker.
+ * Mitigates T-02-05 via non-blocking drop-frame backpressure (Decision D-08),
+ * enforces hardware zero-presence bypass (Decision D-05), and dynamic threshold syncing (Decision D-04).
+ */
+export function useAlphabetClassifier(
+  normalizedTensor: Float32Array,
+  options: UseAlphabetClassifierOptions = {}
+): UseAlphabetClassifierReturn {
+  const {
+    modelUrl = '/models/alphabet_mlp.onnx',
+    classesUrl = '/models/alphabet_classes.json',
+    threshold = DEFAULT_SENSITIVITY_THRESHOLD,
+    enabled = true,
+  } = options;
+
+  const [state, setState] = useState<{
+    isReady: boolean;
+    error: string | null;
+    result: ClassificationResult;
+  }>({
+    isReady: false,
+    error: null,
+    result: { ...INITIAL_IDLE_RESULT },
+  });
+
+  const controllerRef = useRef<AlphabetClassifierController | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const controller = new AlphabetClassifierController(
+      { modelUrl, classesUrl, threshold, enabled },
+      () =>
+        new Worker(new URL('../workers/inference.worker.ts', import.meta.url), {
+          type: 'module',
+        }),
+      (newState) => setState({ ...newState })
+    );
+
+    controllerRef.current = controller;
+
+    return () => {
+      controller.terminate();
+      controllerRef.current = null;
+    };
+  }, [enabled, modelUrl, classesUrl]);
+
+  useEffect(() => {
+    controllerRef.current?.setThreshold(threshold);
+  }, [threshold]);
+
+  useEffect(() => {
+    if (!enabled || !controllerRef.current) return;
+    controllerRef.current.processFrame(normalizedTensor);
+  }, [normalizedTensor, enabled]);
+
+  return {
+    isReady: state.isReady,
+    error: state.error,
+    result: state.result,
+  };
+}
