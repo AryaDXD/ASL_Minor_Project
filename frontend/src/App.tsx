@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   Camera,
   CameraOff,
@@ -42,6 +42,17 @@ export const App: React.FC = () => {
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [threshold, setThreshold] = useState(DEFAULT_SENSITIVITY_THRESHOLD);
+
+  const handleThresholdChange = useCallback((nextThreshold: number) => {
+    setThreshold((prev) => (Math.abs(nextThreshold - prev) < 1e-4 ? prev : nextThreshold));
+  }, []);
+
+  const toggleSkeleton = useCallback(() => setShowSkeleton((prev) => !prev), []);
+  const toggleMirrored = useCallback(() => setIsMirrored((prev) => !prev), []);
+  const toggleInspector = useCallback(() => setIsInspectorOpen((prev) => !prev), []);
+  const handleStartCamera = useCallback(() => {
+    startCamera(selectedDeviceId || undefined);
+  }, [startCamera, selectedDeviceId]);
 
   // Client-side MediaPipe landmark perception hook (LND-01)
   const {
@@ -167,7 +178,7 @@ export const App: React.FC = () => {
               {/* Skeleton Overlay Toggle Button (LND-02) */}
               <button
                 type="button"
-                onClick={() => setShowSkeleton(!showSkeleton)}
+                onClick={toggleSkeleton}
                 className={`px-2.5 py-1 text-xs rounded border transition flex items-center space-x-1.5 ${showSkeleton
                   ? 'bg-indigo-950/80 hover:bg-indigo-900 border-indigo-700 text-indigo-300'
                   : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-400'
@@ -182,7 +193,7 @@ export const App: React.FC = () => {
               {/* Horizontal Mirror Toggle Button */}
               <button
                 type="button"
-                onClick={() => setIsMirrored(!isMirrored)}
+                onClick={toggleMirrored}
                 className="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center space-x-1.5"
                 title="Toggle horizontal mirror"
                 aria-label="Toggle horizontal mirror"
@@ -203,7 +214,7 @@ export const App: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => startCamera(selectedDeviceId || undefined)}
+                  onClick={handleStartCamera}
                   className="px-3 py-1 text-xs rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium transition flex items-center space-x-1.5 shadow-md shadow-indigo-600/30"
                 >
                   <Camera className="w-3.5 h-3.5" />
@@ -263,7 +274,7 @@ export const App: React.FC = () => {
           {/* D-04: Sensitivity Slider Control */}
           <SensitivitySlider
             value={threshold}
-            onChange={setThreshold}
+            onChange={handleThresholdChange}
             disabled={!isClassifierReady}
           />
 
@@ -275,7 +286,7 @@ export const App: React.FC = () => {
             {/* Header toggle */}
             <button
               type="button"
-              onClick={() => setIsInspectorOpen(!isInspectorOpen)}
+              onClick={toggleInspector}
               className="w-full px-5 py-3.5 bg-slate-850/80 hover:bg-slate-800/80 transition flex items-center justify-between text-left border-b border-slate-800"
               aria-expanded={isInspectorOpen}
             >

@@ -9,22 +9,44 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 function wasmStaticServer(): Plugin {
+  const wasmDir = path.resolve(__dirname, 'public', 'wasm');
   return {
     name: 'wasm-static-server',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url && req.url.startsWith('/wasm/')) {
-          const cleanUrl = req.url.split('?')[0];
-          const filePath = path.join(__dirname, 'public', cleanUrl);
-          if (fs.existsSync(filePath)) {
-            if (filePath.endsWith('.wasm')) {
-              res.setHeader('Content-Type', 'application/wasm');
-            } else if (filePath.endsWith('.mjs') || filePath.endsWith('.js')) {
-              res.setHeader('Content-Type', 'text/javascript');
-            }
-            fs.createReadStream(filePath).pipe(res);
+          let cleanPath: string;
+          try {
+            cleanPath = decodeURIComponent(req.url.split('?')[0]);
+          } catch {
+            res.statusCode = 400;
+            res.end('Bad Request');
             return;
           }
+          const relativePath = cleanPath.replace(/^\/wasm\/+/, '');
+          const resolvedPath = path.resolve(wasmDir, relativePath);
+          // Confine strictly to public/wasm directory and allow regular static files only
+          if (!resolvedPath.startsWith(wasmDir + path.sep)) {
+            res.statusCode = 403;
+            res.end('Forbidden');
+            return;
+          }
+          if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+            res.statusCode = 404;
+            res.end('Not Found');
+            return;
+          }
+          if (resolvedPath.endsWith('.wasm')) {
+            res.setHeader('Content-Type', 'application/wasm');
+          } else if (resolvedPath.endsWith('.mjs') || resolvedPath.endsWith('.js')) {
+            res.setHeader('Content-Type', 'text/javascript');
+          } else {
+            res.statusCode = 403;
+            res.end('Forbidden');
+            return;
+          }
+          fs.createReadStream(resolvedPath).pipe(res);
+          return;
         }
         next();
       });

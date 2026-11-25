@@ -85,12 +85,18 @@ def train_alphabet_model(
             optimizer.zero_grad()
             logits = model(batch_x)
             loss = criterion(logits, batch_y)
+            if not torch.isfinite(loss):
+                raise ValueError(f"Non-finite training loss encountered at epoch {epoch}: {loss.item()}")
             loss.backward()
 
             # Prevent exploding gradients (T-02-02 mitigation)
             nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
 
             optimizer.step()
+
+            for param_name, param in model.named_parameters():
+                if not torch.isfinite(param).all():
+                    raise ValueError(f"Non-finite parameter weights detected in '{param_name}' at epoch {epoch}")
 
             train_loss += loss.item() * batch_x.size(0)
             preds = logits.argmax(dim=-1)
@@ -250,6 +256,10 @@ def run_training_pipeline(
     macro_f1 = metrics["macro_f1"]
     assert macro_f1 >= 0.90, f"ALP-01 VIOLATION: Macro-F1 is {macro_f1:.4f}, which is below required threshold 0.90"
     print(f"\n[PASSED] ALP-01 Compliance Verified: Macro-F1 {macro_f1:.4f} >= 0.90")
+
+    # Assert all checkpoint weights are strictly finite before saving (T-02-02 mitigation)
+    for param_name, param in model.named_parameters():
+        assert torch.isfinite(param).all(), f"Non-finite weight detected in '{param_name}' prior to serialization"
 
     # Serialize PyTorch checkpoint
     checkpoint_path = models_dir / "alphabet_mlp.pth"
