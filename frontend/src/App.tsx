@@ -15,10 +15,14 @@ import {
 import { useWebcam } from './hooks/useWebcam';
 import { useHandLandmarker, toHandDetections } from './hooks/useHandLandmarker';
 import { normalizeFrame, computePalmDistance } from './features/normalization';
+import { useAlphabetClassifier } from './hooks/useAlphabetClassifier';
+import { DEFAULT_SENSITIVITY_THRESHOLD } from './types/inference';
 import { CameraFeed } from './components/CameraFeed';
 import { DeviceSelector } from './components/DeviceSelector';
 import { StatusAlerts } from './components/StatusAlerts';
 import { SkeletonOverlay } from './components/SkeletonOverlay';
+import { LiveAlphabetCard } from './components/LiveAlphabetCard';
+import { SensitivitySlider } from './components/SensitivitySlider';
 
 export const App: React.FC = () => {
   const {
@@ -36,7 +40,8 @@ export const App: React.FC = () => {
 
   const [isMirrored, setIsMirrored] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
-  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const [threshold, setThreshold] = useState(DEFAULT_SENSITIVITY_THRESHOLD);
 
   // Client-side MediaPipe landmark perception hook (LND-01)
   const {
@@ -56,6 +61,17 @@ export const App: React.FC = () => {
   const normalizedTensor = useMemo(() => {
     return normalizeFrame(handDetections);
   }, [handDetections]);
+
+  // Real-time ASL alphabet classifier Web Worker hook (ALP-01, ALP-03, DEP-02)
+  const isStreaming = cameraStatus === 'active';
+  const {
+    isReady: isClassifierReady,
+    error: classifierError,
+    result: alphabetResult,
+  } = useAlphabetClassifier(normalizedTensor, {
+    threshold,
+    enabled: isStreaming,
+  });
 
   // Presence flags at index 63 (Left Hand) and 127 (Right Hand) per D-02, D-03
   const isLeftPresent = normalizedTensor[63] === 1.0;
@@ -97,7 +113,7 @@ export const App: React.FC = () => {
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">ASL Interpreter</h1>
-            <p className="text-xs text-slate-400">Phase 01: Perception & Normalization Pipeline</p>
+            <p className="text-xs text-slate-400">Phase 02: Static Alphabet Modeling & CPU Browser Inference</p>
           </div>
         </div>
 
@@ -237,13 +253,23 @@ export const App: React.FC = () => {
           </div>
         </section>
 
-        {/* Right Column: Perception & Pipeline Inspector (5 cols) */}
+        {/* Right Column: Prominent Letter Recognition Card + Collapsible Normalization Inspector (5 cols) */}
         <section className="lg:col-span-5 flex flex-col space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-            Perception & Normalization Inspector (LND-03)
-          </h2>
+          {/* D-07: Live Letter Recognition Card situated prominently at top */}
+          <LiveAlphabetCard
+            result={alphabetResult}
+            isReady={isClassifierReady}
+            error={classifierError}
+          />
 
-          {/* Live Normalization Inspector Debug Panel */}
+          {/* D-04: Sensitivity Slider Control */}
+          <SensitivitySlider
+            value={threshold}
+            onChange={setThreshold}
+            disabled={!isClassifierReady}
+          />
+
+          {/* D-07: Collapsible Technical Inspector beneath recognition card */}
           <div
             className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl"
             data-testid="normalization-inspector"
