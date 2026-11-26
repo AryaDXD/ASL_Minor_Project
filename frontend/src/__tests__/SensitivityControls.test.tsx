@@ -11,7 +11,7 @@ import {
 
 describe('SensitivityControls Components', () => {
   describe('SensitivitySlider', () => {
-    it('renders bounded range input with correct min, max, step, and value', () => {
+    it('renders bounded range input with #4f46e5 filled active track, tabular-nums, and 4px spacing', () => {
       const onChange = vi.fn();
       const html = renderToString(
         <SensitivitySlider value={0.70} onChange={onChange} />
@@ -25,9 +25,22 @@ describe('SensitivityControls Components', () => {
       expect(html).toContain(`step="${THRESHOLD_STEP}"`);
       expect(html).toContain('value="0.7"');
       expect(html).toContain('aria-label="Recognition sensitivity threshold slider"');
+      expect(html).toContain('#4f46e5 0%, #4f46e5 50%, #1e293b 50%, #1e293b 100%');
+      expect(html).toContain('tabular-nums');
+      expect(html).toContain('font-semibold');
+      expect(html).toContain('px-4 py-2');
+      expect(html).toContain('h-2');
+      expect(html).toContain('w-4 h-4');
+      expect(html).not.toContain('font-medium');
+      expect(html).not.toContain('font-bold');
+      expect(html).not.toContain('px-3.5');
+      expect(html).not.toContain('py-2.5');
+      expect(html).not.toContain('h-1.5');
+      expect(html).not.toContain('w-3.5');
+      expect(html).not.toContain('space-x-2.5');
     });
 
-    it('renders percentage readout reflecting non-default threshold values', () => {
+    it('renders percentage readout and clamped value for non-default and out-of-range thresholds', () => {
       const onChange = vi.fn();
       const html = renderToString(
         <SensitivitySlider value={0.85} onChange={onChange} />
@@ -35,6 +48,19 @@ describe('SensitivityControls Components', () => {
 
       expect(html).toContain('85%');
       expect(html).toContain('value="0.85"');
+      expect(html).toContain('#4f46e5 87.5%');
+
+      const clampedHighHtml = renderToString(
+        <SensitivitySlider value={1.25} onChange={onChange} />
+      );
+      expect(clampedHighHtml).toContain('90%');
+      expect(clampedHighHtml).toContain('value="0.9"');
+
+      const clampedLowHtml = renderToString(
+        <SensitivitySlider value={0.2} onChange={onChange} />
+      );
+      expect(clampedLowHtml).toContain('50%');
+      expect(clampedLowHtml).toContain('value="0.5"');
     });
 
     it('disables reset button when value equals default 0.70', () => {
@@ -43,9 +69,9 @@ describe('SensitivityControls Components', () => {
         <SensitivitySlider value={DEFAULT_SENSITIVITY_THRESHOLD} onChange={onChange} />
       );
 
-      // Reset button should have disabled attribute
-      expect(html).toContain('title="Reset sensitivity threshold to 70%"');
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Reset sensitivity threshold to 70%"/);
+      expect(html).toContain('title="Reset Sensitivity Threshold"');
+      expect(html).toContain('aria-label="Reset Sensitivity Threshold"');
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Reset Sensitivity Threshold"/);
     });
 
     it('enables reset button when value differs from default', () => {
@@ -55,9 +81,8 @@ describe('SensitivityControls Components', () => {
       );
 
       expect(html).toContain('55%');
-      expect(html).toContain('title="Reset sensitivity threshold to 70%"');
-      // Button should not have disabled attribute when value != 0.70
-      expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*title="Reset sensitivity threshold to 70%"/);
+      expect(html).toContain('title="Reset Sensitivity Threshold"');
+      expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*title="Reset Sensitivity Threshold"/);
     });
 
     it('disables both range input and reset button when disabled prop is true', () => {
@@ -67,30 +92,39 @@ describe('SensitivityControls Components', () => {
       );
 
       expect(html).toMatch(/<input[^>]*disabled=""/);
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Reset sensitivity threshold to 70%"/);
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Reset Sensitivity Threshold"/);
     });
   });
 
   describe('LatencyBadge', () => {
-    it('renders CPU WASM inference latency formatted to 1 decimal place', () => {
+    it('renders CPU WASM inference latency and FPS formatted with tabular-nums', () => {
       const html = renderToString(
         <LatencyBadge latencyMs={3.24} isIdle={false} />
       );
 
       expect(html).toContain('data-testid="latency-badge"');
-      expect(html).toContain('3.2ms');
-      expect(html).toContain('CPU WASM');
+      expect(html).toContain('Inference: 3.2ms • 0 FPS • CPU WASM');
       expect(html).toContain('font-mono');
+      expect(html).toContain('tabular-nums');
+      expect(html).toContain('text-xs font-semibold');
       expect(html).toContain('title="Client-side CPU WebAssembly execution latency"');
+      expect(html).not.toContain('text-[11px]');
+      expect(html).not.toContain('px-2.5');
+      expect(html).not.toContain('space-x-1.5');
+      expect(html).not.toContain('w-3 ');
+
+      const fpsHtml = renderToString(
+        <LatencyBadge latencyMs={3.24} fps={29.4} isIdle={false} />
+      );
+      expect(fpsHtml).toContain('Inference: 3.2ms • 29 FPS • CPU WASM');
     });
 
-    it('renders 0.0ms when isIdle is true', () => {
+    it('renders 0.0ms and 0 FPS when isIdle is true', () => {
       const html = renderToString(
-        <LatencyBadge latencyMs={5.6} isIdle={true} />
+        <LatencyBadge latencyMs={5.6} fps={28} isIdle={true} />
       );
 
-      expect(html).toContain('0.0ms');
-      expect(html).toContain('CPU WASM');
+      expect(html).toContain('Inference: 0.0ms • 0 FPS • CPU WASM');
     });
 
     it('applies custom className when provided', () => {
