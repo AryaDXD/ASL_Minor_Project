@@ -187,4 +187,337 @@ describe('inference.worker lifecycle and protocol', () => {
       expect(mockSessionRun).not.toHaveBeenCalled();
     });
   });
+
+  describe('Dual-model dynamic J/Z trajectory lifecycle (ALP-02, D-03, D-04)', () => {
+    const dynamicClasses = ['J', 'Z', 'Non-Dynamic'];
+
+    function createPresentTensor(): Float32Array {
+      const t = new Float32Array(128);
+      t[127] = 1.0; // Right hand present
+      return t;
+    }
+
+    function createValidAnchors(offset = 0): Float32Array {
+      return new Float32Array([0, 0, 0, 0, 0.5 + offset, 0.5, 0, 0.2]);
+    }
+
+    it('initializes both static and dynamic sessions when dynamicModelUrl is supplied', async () => {
+      const staticSession = {
+        inputNames: ['input'],
+        outputNames: ['output'],
+        run: mockSessionRun,
+      } as unknown as ort.InferenceSession;
+      const dynSession = {
+        inputNames: ['seq_input'],
+        outputNames: ['dyn_output'],
+        run: vi.fn(),
+      } as unknown as ort.InferenceSession;
+
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue(mockClasses),
+        } as unknown as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue(dynamicClasses),
+        } as unknown as Response);
+
+      mockCreateSession
+        .mockResolvedValueOnce(staticSession)
+        .mockResolvedValueOnce(dynSession);
+
+      await handleWorkerMessage(
+        {
+          type: 'INIT',
+          modelUrl: '/models/alphabet_mlp.onnx',
+          classesUrl: '/models/alphabet_classes.json',
+          dynamicModelUrl: '/models/dynamic_jz.onnx',
+        },
+        mockPostMessage
+      );
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+      expect(globalThis.fetch).toHaveBeenNthCalledWith(1, '/models/alphabet_classes.json');
+      expect(globalThis.fetch).toHaveBeenNthCalledWith(2, '/models/dynamic_jz_classes.json');
+      expect(mockCreateSession).toHaveBeenCalledTimes(2);
+      expect(mockCreateSession).toHaveBeenNthCalledWith(2, '/models/dynamic_jz.onnx', {
+        executionProviders: ['wasm'],
+      });
+      expect(mockPostMessage).toHaveBeenCalledWith({ type: 'READY' });
+
+      const state = getWorkerState();
+      expect(state.hasSession).toBe(true);
+      expect(state.hasDynamicSession).toBe(true);
+      expect(state.dynamicClasses).toEqual(dynamicClasses);
+    });
+
+    it('rejects malformed length or non-finite handAnchors with ERROR envelope (Threat T-03-09)', async () => {
+      const mockDynRun = vi.fn();
+      setSessionForTesting(
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockSessionRun,
+        } as unknown as ort.InferenceSession,
+        mockClasses,
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockDynRun,
+        } as unknown as ort.InferenceSession,
+        dynamicClasses
+      );
+
+      const tensor = createPresentTensor();
+
+      // Wrong length (4 instead of 8)
+      await handleWorkerMessage(
+        { type: 'CLASSIFY', tensor, handAnchors: new Float32Array(4) },
+        mockPostMessage
+      );
+      expect(mockPostMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: 'ERROR',
+          error: expect.stringContaining('Invalid handAnchors input: expected Float32Array of length 8'),
+        })
+      );
+
+      // Non-finite NaN coordinate
+      const nanAnchors = createValidAnchors();
+      nanAnchors[5] = Number.NaN;
+      await handleWorkerMessage(
+        { type: 'CLASSIFY', tensor, handAnchors: nanAnchors },
+        mockPostMessage
+      );
+      expect(mockPostMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: 'ERROR',
+          error: expect.stringContaining('non-finite'),
+        })
+      );
+
+      expect(mockSessionRun).not.toHaveBeenCalled();
+      expect(mockDynRun).not.toHaveBeenCalled();
+      expect(getWorkerState().trajectoryActiveCount).toBe(0);
+    });
+
+    it('flushes trajectory buffer on RESET_TRAJECTORY and on zero-presence idle RESULT without source', async () => {
+      const mockDynRun = vi.fn();
+      setSessionForTesting(
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockSessionRun,
+        } as unknown as ort.InferenceSession,
+        mockClasses,
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockDynRun,
+        } as unknown as ort.InferenceSession,
+        dynamicClasses
+      );
+
+      // Push 3 active frames
+      for (let i = 0; i < 3; i++) {
+        await handleWorkerMessage(
+          { type: 'CLASSIFY', tensor: createPresentTensor(), handAnchors: createValidAnchors(i * 0.01) },
+          mockPostMessage
+        );
+      }
+      expect(getWorkerState().trajectoryActiveCount).toBe(3);
+
+      // RESET_TRAJECTORY clears buffer
+      await handleWorkerMessage({ type: 'RESET_TRAJECTORY' }, mockPostMessage);
+      expect(getWorkerState().trajectoryActiveCount).toBe(0);
+
+      // Push 2 frames then trigger zero-presence tensor
+      for (let i = 0; i < 2; i++) {
+        await handleWorkerMessage(
+          { type: 'CLASSIFY', tensor: createPresentTensor(), handAnchors: createValidAnchors(i * 0.01) },
+          mockPostMessage
+        );
+      }
+      expect(getWorkerState().trajectoryActiveCount).toBe(2);
+
+      const zeroTensor = new Float32Array(128);
+      await handleWorkerMessage({ type: 'CLASSIFY', tensor: zeroTensor }, mockPostMessage);
+
+      expect(getWorkerState().trajectoryActiveCount).toBe(0);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'RESULT',
+        result: {
+          predictedLabel: null,
+          confidence: 0,
+          runnerUps: [],
+          isIdle: true,
+          latencyMs: 0,
+        },
+      });
+      const lastResult = mockPostMessage.mock.calls.at(-1)?.[0]?.result;
+      expect('source' in lastResult).toBe(false);
+    });
+
+    it('gates dynamic GRU inference until >= 10 active frames and overrides static with J/Z while flushing ring buffer', async () => {
+      const staticClasses = ['I', 'D', 'A', 'nothing'];
+      mockSessionRun.mockResolvedValue({
+        output: {
+          data: new Float32Array([5.0, 1.0, 0.5, 0.1]), // Strong static 'I'
+        },
+      });
+
+      const mockDynRun = vi.fn().mockResolvedValue({
+        output: {
+          data: new Float32Array([6.0, 0.2, 0.1]), // High-confidence dynamic 'J' (> 0.99)
+        },
+      });
+
+      setSessionForTesting(
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockSessionRun,
+        } as unknown as ort.InferenceSession,
+        staticClasses,
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockDynRun,
+        } as unknown as ort.InferenceSession,
+        dynamicClasses
+      );
+
+      // First 9 frames: dynamic session must NOT run yet (< 10 frames)
+      for (let i = 0; i < 9; i++) {
+        await handleWorkerMessage(
+          {
+            type: 'CLASSIFY',
+            tensor: createPresentTensor(),
+            handAnchors: createValidAnchors(i * 0.01),
+          },
+          mockPostMessage
+        );
+      }
+      expect(mockDynRun).not.toHaveBeenCalled();
+      expect(getWorkerState().trajectoryActiveCount).toBe(9);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'RESULT',
+        result: expect.objectContaining({
+          predictedLabel: 'I',
+          source: 'static',
+          isIdle: false,
+        }),
+      });
+
+      // 10th frame: dynamic GRU runs with [1, 24, 140], overrides static 'I' -> 'J', and flushes buffer to 0
+      await handleWorkerMessage(
+        {
+          type: 'CLASSIFY',
+          tensor: createPresentTensor(),
+          handAnchors: createValidAnchors(0.1),
+        },
+        mockPostMessage
+      );
+
+      expect(mockDynRun).toHaveBeenCalledTimes(1);
+      const dynInputArg = mockDynRun.mock.calls[0][0].input as ort.Tensor;
+      expect(dynInputArg.dims).toEqual([1, 24, 140]);
+
+      expect(getWorkerState().trajectoryActiveCount).toBe(0);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'RESULT',
+        result: expect.objectContaining({
+          predictedLabel: 'J',
+          isIdle: false,
+          source: 'dynamic',
+          confidence: expect.any(Number),
+          runnerUps: expect.any(Array),
+        }),
+      });
+      const dynResult = mockPostMessage.mock.calls.at(-1)?.[0]?.result;
+      expect(dynResult.confidence).toBeGreaterThanOrEqual(0.8);
+      expect(dynResult.runnerUps.some((r: { label: string }) => r.label === 'I')).toBe(true);
+    });
+
+    it('falls back to static prediction (source="static") when dynamic GRU predicts Non-Dynamic or falls below 0.80 gate', async () => {
+      const staticClasses = ['D', 'I', 'A', 'nothing'];
+      mockSessionRun.mockResolvedValue({
+        output: {
+          data: new Float32Array([5.0, 1.0, 0.5, 0.1]), // Strong static 'D'
+        },
+      });
+
+      const mockDynRun = vi.fn().mockResolvedValue({
+        output: {
+          data: new Float32Array([0.1, 0.2, 6.0]), // 'Non-Dynamic'
+        },
+      });
+
+      setSessionForTesting(
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockSessionRun,
+        } as unknown as ort.InferenceSession,
+        staticClasses,
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockDynRun,
+        } as unknown as ort.InferenceSession,
+        dynamicClasses
+      );
+
+      for (let i = 0; i < 10; i++) {
+        await handleWorkerMessage(
+          {
+            type: 'CLASSIFY',
+            tensor: createPresentTensor(),
+            handAnchors: createValidAnchors(i * 0.002),
+          },
+          mockPostMessage
+        );
+      }
+
+      expect(mockDynRun).toHaveBeenCalledTimes(1);
+      expect(getWorkerState().trajectoryActiveCount).toBe(10);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'RESULT',
+        result: expect.objectContaining({
+          predictedLabel: 'D',
+          isIdle: false,
+          source: 'static',
+        }),
+      });
+
+      // Now test 'Z' below 0.80 gate (e.g. prob ~0.55) when currentThreshold is 0.70 -> gate is 0.80
+      mockDynRun.mockResolvedValueOnce({
+        output: {
+          data: new Float32Array([0.1, 1.0, 0.7]), // softmax([0.1, 1.0, 0.7]) -> Z ~ 0.45 (< 0.80)
+        },
+      });
+
+      await handleWorkerMessage(
+        {
+          type: 'CLASSIFY',
+          tensor: createPresentTensor(),
+          handAnchors: createValidAnchors(0.03),
+        },
+        mockPostMessage
+      );
+
+      expect(getWorkerState().trajectoryActiveCount).toBe(11);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'RESULT',
+        result: expect.objectContaining({
+          predictedLabel: 'D',
+          source: 'static',
+        }),
+      });
+    });
+  });
 });

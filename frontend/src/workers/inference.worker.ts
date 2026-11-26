@@ -5,6 +5,12 @@ import type {
   RunnerUpCandidate,
 } from '../types/inference';
 import { DEFAULT_SENSITIVITY_THRESHOLD } from '../types/inference';
+import {
+  TrajectoryRingBuffer,
+  TRAJECTORY_WINDOW_SIZE,
+  TRAJECTORY_FEATURE_DIM,
+  ANCHORS_DIM,
+} from '../features/trajectory';
 
 // Configure ONNX Runtime Web WASM paths (Pitfall 1 mitigation)
 ort.env.wasm.wasmPaths = '/wasm/';
@@ -12,7 +18,10 @@ ort.env.wasm.numThreads = 1; // Single-thread WASM SIMD avoids SharedArrayBuffer
 
 let session: ort.InferenceSession | null = null;
 let classes: string[] = [];
+let dynamicSession: ort.InferenceSession | null = null;
+let dynamicClasses: string[] = [];
 let currentThreshold: number = DEFAULT_SENSITIVITY_THRESHOLD;
+const trajectoryBuffer = new TrajectoryRingBuffer(TRAJECTORY_WINDOW_SIZE, 400);
 
 /**
  * Numerically stable max-subtracted softmax calculation.
@@ -94,6 +103,9 @@ export function getWorkerState() {
   return {
     hasSession: session !== null,
     classes: [...classes],
+    hasDynamicSession: dynamicSession !== null,
+    dynamicClasses: [...dynamicClasses],
+    trajectoryActiveCount: trajectoryBuffer.getActiveCount(),
     currentThreshold,
   };
 }
@@ -101,15 +113,36 @@ export function getWorkerState() {
 export function resetWorkerState() {
   session = null;
   classes = [];
+  dynamicSession = null;
+  dynamicClasses = [];
+  trajectoryBuffer.flush();
   currentThreshold = DEFAULT_SENSITIVITY_THRESHOLD;
 }
 
 export function setSessionForTesting(
   mockSession: ort.InferenceSession | null,
-  mockClasses: string[] = []
+  mockClasses: string[] = [],
+  mockDynamicSession: ort.InferenceSession | null = null,
+  mockDynamicClasses: string[] = []
 ) {
   session = mockSession;
   classes = mockClasses;
+  dynamicSession = mockDynamicSession;
+  dynamicClasses = mockDynamicClasses;
+}
+
+function validateHandAnchors(handAnchors: Float32Array): string | null {
+  if (!(handAnchors instanceof Float32Array) || handAnchors.length !== ANCHORS_DIM) {
+    return `Invalid handAnchors input: expected Float32Array of length ${ANCHORS_DIM}, got ${
+      handAnchors instanceof Float32Array ? `length ${handAnchors.length}` : typeof handAnchors
+    }`;
+  }
+  for (let i = 0; i < ANCHORS_DIM; i++) {
+    if (!Number.isFinite(handAnchors[i])) {
+      return `Invalid handAnchors input: non-finite value at index ${i}`;
+    }
+  }
+  return null;
 }
 
 export async function handleWorkerMessage(
@@ -119,16 +152,42 @@ export async function handleWorkerMessage(
   if (data.type === 'INIT') {
     try {
       currentThreshold = data.threshold ?? DEFAULT_SENSITIVITY_THRESHOLD;
+      trajectoryBuffer.flush();
+
       const classesUrl = data.classesUrl ?? '/models/alphabet_classes.json';
       const res = await fetch(classesUrl);
       if (!res.ok) {
         throw new Error(`Failed to load classes from ${classesUrl}: HTTP ${res.status}`);
       }
-      classes = await res.json();
+      const nextClasses: string[] = await res.json();
 
-      session = await ort.InferenceSession.create(data.modelUrl, {
+      const nextSession = await ort.InferenceSession.create(data.modelUrl, {
         executionProviders: ['wasm'],
       });
+
+      let nextDynamicSession: ort.InferenceSession | null = null;
+      let nextDynamicClasses: string[] = [];
+
+      if (data.dynamicModelUrl) {
+        const dynamicClassesUrl =
+          data.dynamicClassesUrl ?? '/models/dynamic_jz_classes.json';
+        const dynRes = await fetch(dynamicClassesUrl);
+        if (!dynRes.ok) {
+          throw new Error(
+            `Failed to load dynamic classes from ${dynamicClassesUrl}: HTTP ${dynRes.status}`
+          );
+        }
+        nextDynamicClasses = await dynRes.json();
+
+        nextDynamicSession = await ort.InferenceSession.create(data.dynamicModelUrl, {
+          executionProviders: ['wasm'],
+        });
+      }
+
+      classes = nextClasses;
+      session = nextSession;
+      dynamicClasses = nextDynamicClasses;
+      dynamicSession = nextDynamicSession;
 
       postMsg({ type: 'READY' });
     } catch (err) {
@@ -142,6 +201,11 @@ export async function handleWorkerMessage(
 
   if (data.type === 'SET_THRESHOLD') {
     currentThreshold = data.threshold;
+    return;
+  }
+
+  if (data.type === 'RESET_TRAJECTORY') {
+    trajectoryBuffer.flush();
     return;
   }
 
@@ -168,10 +232,24 @@ export async function handleWorkerMessage(
       return;
     }
 
+    // Threat model T-03-09 mitigation:
+    // Validate optional 8-float finite handAnchors prior to TrajectoryRingBuffer push
+    if (data.handAnchors !== undefined) {
+      const anchorError = validateHandAnchors(data.handAnchors);
+      if (anchorError !== null) {
+        postMsg({
+          type: 'ERROR',
+          error: anchorError,
+        });
+        return;
+      }
+    }
+
     const start = performance.now();
 
     // Decision D-05: Hardware zero-presence bypass in worker
     if (isZeroPresence(tensor)) {
+      trajectoryBuffer.flush();
       postMsg({
         type: 'RESULT',
         result: {
@@ -200,6 +278,91 @@ export async function handleWorkerMessage(
         currentThreshold
       );
 
+      if (data.handAnchors !== undefined) {
+        trajectoryBuffer.push(tensor, data.handAnchors, performance.now());
+      }
+
+      if (
+        dynamicSession !== null &&
+        dynamicClasses.length === 3 &&
+        trajectoryBuffer.getActiveCount() >= 10
+      ) {
+        const seqTensor = new ort.Tensor(
+          'float32',
+          trajectoryBuffer.toSequenceTensor(),
+          [1, TRAJECTORY_WINDOW_SIZE, TRAJECTORY_FEATURE_DIM]
+        );
+        const dynInputName = dynamicSession.inputNames[0] || 'input';
+        const dynOutputName = dynamicSession.outputNames[0] || 'output';
+
+        const dynOutputMap = await dynamicSession.run({ [dynInputName]: seqTensor });
+        const dynRawLogits = dynOutputMap[dynOutputName].data as Float32Array;
+        const dynProbs = softmax(dynRawLogits);
+
+        const dynRanked = Array.from(dynProbs)
+          .map((prob, idx) => ({
+            label: dynamicClasses[idx] ?? `class_${idx}`,
+            prob,
+          }))
+          .sort((a, b) => b.prob - a.prob);
+
+        const dynTop1 = dynRanked[0];
+        const dynConf = dynTop1 ? Math.round(dynTop1.prob * 100) / 100 : 0;
+        const dynamicGate = Math.max(currentThreshold, 0.80);
+
+        if (
+          dynTop1 &&
+          (dynTop1.label === 'J' || dynTop1.label === 'Z') &&
+          dynConf >= dynamicGate
+        ) {
+          // Decision D-04: Flush trajectory immediately so completed stroke cannot re-trigger
+          trajectoryBuffer.flush();
+
+          const combinedMap = new Map<string, number>();
+          if (top1.label !== 'nothing' && top1.label !== dynTop1.label) {
+            combinedMap.set(top1.label, confidence);
+          }
+          for (const candidate of runnerUps) {
+            if (
+              candidate.label !== 'nothing' &&
+              candidate.label !== dynTop1.label &&
+              !combinedMap.has(candidate.label)
+            ) {
+              combinedMap.set(candidate.label, candidate.probability);
+            }
+          }
+          for (const dynCand of dynRanked.slice(1)) {
+            if (
+              dynCand.label !== 'Non-Dynamic' &&
+              dynCand.label !== dynTop1.label &&
+              !combinedMap.has(dynCand.label)
+            ) {
+              combinedMap.set(dynCand.label, Math.round(dynCand.prob * 100) / 100);
+            }
+          }
+
+          const combinedRunnerUps: RunnerUpCandidate[] = Array.from(combinedMap.entries())
+            .map(([label, probability]) => ({ label, probability }))
+            .sort((a, b) => b.probability - a.probability)
+            .slice(0, 3);
+
+          const latencyMs = Math.round((performance.now() - start) * 10) / 10;
+
+          postMsg({
+            type: 'RESULT',
+            result: {
+              predictedLabel: dynTop1.label,
+              confidence: dynConf,
+              runnerUps: combinedRunnerUps,
+              isIdle: false,
+              latencyMs,
+              source: 'dynamic',
+            },
+          });
+          return;
+        }
+      }
+
       const latencyMs = Math.round((performance.now() - start) * 10) / 10;
 
       postMsg({
@@ -210,6 +373,7 @@ export async function handleWorkerMessage(
           runnerUps,
           isIdle,
           latencyMs,
+          source: 'static',
         },
       });
     } catch (err) {
