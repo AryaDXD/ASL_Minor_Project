@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-11-26T05:18:08.418Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-11-26T05:28:36.855Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 03 execution started
-state_head: 7ed3795158eaffcf312b8ce7bbf881749956a0b9
+state_head: 87e7de2608635515b230c1e93154608828661693
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 12
-  completed_plans: 7
+  completed_plans: 8
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updat
 ## Current Position
 
 Phase: 03 (Stateful Fingerspelling Buffer & Dynamic Letter Recognition) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 03 execution started
 
@@ -67,6 +67,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01 P02 | 12min | 3 tasks | 10 files |
 | Phase 01 P03 | 14min | 3 tasks | 10 files |
 | Phase 03 P01 | 12min | 2 tasks | 8 files |
+| Phase 03 P02 | 8min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,8 @@ Recent decisions affecting current work:
 - [Phase 02]: Vite `/wasm/` middleware confined with path traversal checks and Python deps pinned with SHA-256 lockfile (`requirements-lock.txt`, `02-SECURITY.md` verified)
 - [Phase 03]: Freeze 140-float trajectory tensor (128 static + 12 Slot 0/1 palm-scaled wrist velocity & centered position) with 1e-5 Python/TS parity — D-01/ALP-02 requires matching offline dynamic J/Z training and browser WASM inference
 - [Phase 03]: Evaluate unflipped RGB frames in record_dynamic_letters.py MediaPipe loop while mirroring only cv2.imshow preview — D-02/T-03-02 aligns offline webcam capture with browser useHandLandmarker coordinates without saving raw video
+- [Phase 03]: Use float32 1e-6 margin on 0.35 * d_palm lateral bounce unlock and evaluate single-idle release gap on idle-to-active transition — Ensures exact Float32Array lateral bounces and single-idle zero-presence exits unlock double letters cleanly
+- [Phase 03]: Unlock CommitAudioCue synchronously on false->true toggleSound() and preserve bufferText untouched across camera stop — Respects browser autoplay policies, silent-by-default D-08, and camera-stop preservation D-09
 
 ### Pending Todos
 
@@ -114,6 +117,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-26T05:18:08.277Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-11-26T05:28:36.666Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
