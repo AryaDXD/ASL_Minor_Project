@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-11-26T05:28:36.855Z"
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-11-26T11:15:53.309Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 03 execution started
-state_head: 87e7de2608635515b230c1e93154608828661693
+state_head: a88678da6979eeeb34b3c7b766c563bb62a8a1d7
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 12
-  completed_plans: 8
+  completed_plans: 9
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updat
 ## Current Position
 
 Phase: 03 (Stateful Fingerspelling Buffer & Dynamic Letter Recognition) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 03 execution started
 
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01 P03 | 14min | 3 tasks | 10 files |
 | Phase 03 P01 | 12min | 2 tasks | 8 files |
 | Phase 03 P02 | 8min | 3 tasks | 7 files |
+| Phase 03 P03 | 11min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,7 @@ Recent decisions affecting current work:
 - [Phase 03]: Evaluate unflipped RGB frames in record_dynamic_letters.py MediaPipe loop while mirroring only cv2.imshow preview — D-02/T-03-02 aligns offline webcam capture with browser useHandLandmarker coordinates without saving raw video
 - [Phase 03]: Use float32 1e-6 margin on 0.35 * d_palm lateral bounce unlock and evaluate single-idle release gap on idle-to-active transition — Ensures exact Float32Array lateral bounces and single-idle zero-presence exits unlock double letters cleanly
 - [Phase 03]: Unlock CommitAudioCue synchronously on false->true toggleSound() and preserve bufferText untouched across camera stop — Respects browser autoplay policies, silent-by-default D-08, and camera-stop preservation D-09
+- [Phase 03]: Train compact DynamicJZGRU (Linear 140->64 + GRU 64 + Linear 64->3) on split-isolated J/Z/Non-Dynamic trajectories — Achieved 0.9995 Macro-F1, 0.0% static I/D & lateral bounce FP rate, and 2.15e-6 ORT CPU parity at 136 KB
 
 ### Pending Todos
 
@@ -117,6 +119,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-26T05:28:36.666Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-11-26T11:15:53.130Z
+Stopped at: Completed 03-03-PLAN.md
 Resume file: None
