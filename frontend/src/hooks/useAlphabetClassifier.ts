@@ -9,6 +9,9 @@ import { DEFAULT_SENSITIVITY_THRESHOLD } from '../types/inference';
 export interface UseAlphabetClassifierOptions {
   modelUrl?: string;
   classesUrl?: string;
+  dynamicModelUrl?: string;
+  dynamicClassesUrl?: string;
+  handAnchors?: Float32Array;
   threshold?: number;
   enabled?: boolean;
 }
@@ -39,6 +42,8 @@ export class AlphabetClassifierController {
   private currentThreshold: number;
   private modelUrl: string;
   private classesUrl: string;
+  private dynamicModelUrl?: string;
+  private dynamicClassesUrl?: string;
   private onStateChange?: (state: {
     isReady: boolean;
     error: string | null;
@@ -59,6 +64,8 @@ export class AlphabetClassifierController {
     this.currentThreshold = options.threshold ?? DEFAULT_SENSITIVITY_THRESHOLD;
     this.modelUrl = options.modelUrl ?? '/models/alphabet_mlp.onnx';
     this.classesUrl = options.classesUrl ?? '/models/alphabet_classes.json';
+    this.dynamicModelUrl = options.dynamicModelUrl;
+    this.dynamicClassesUrl = options.dynamicClassesUrl;
     this.onStateChange = onStateChange;
 
     if (options.enabled !== false && workerFactory) {
@@ -73,12 +80,19 @@ export class AlphabetClassifierController {
         this.handleWorkerMessage(e.data);
       this.worker.onerror = (e: ErrorEvent) => this.handleWorkerError(e);
 
-      this.worker.postMessage({
+      const initMessage: WorkerInMessage = {
         type: 'INIT',
         modelUrl: this.modelUrl,
         classesUrl: this.classesUrl,
         threshold: this.currentThreshold,
-      } satisfies WorkerInMessage);
+        ...(this.dynamicModelUrl !== undefined
+          ? { dynamicModelUrl: this.dynamicModelUrl }
+          : {}),
+        ...(this.dynamicClassesUrl !== undefined
+          ? { dynamicClassesUrl: this.dynamicClassesUrl }
+          : {}),
+      };
+      this.worker.postMessage(initMessage);
     } catch (err) {
       this.currentError = err instanceof Error ? err.message : String(err);
       this.notify();
@@ -126,11 +140,27 @@ export class AlphabetClassifierController {
     }
   }
 
+  public resetTrajectory() {
+    if (this.worker && this.isReady) {
+      this.worker.postMessage({
+        type: 'RESET_TRAJECTORY',
+      } satisfies WorkerInMessage);
+    }
+  }
+
+  public reset() {
+    this.isBusy = false;
+    this.isReady = false;
+    this.currentError = null;
+    this.currentResult = { ...INITIAL_IDLE_RESULT };
+    this.notify();
+  }
+
   /**
    * Evaluates landmark tensor through non-blocking drop-frame backpressure and zero-presence bypass.
    * Returns true if frame was dispatched to Web Worker, false if bypassed or dropped.
    */
-  public processFrame(tensor: Float32Array): boolean {
+  public processFrame(tensor: Float32Array, handAnchors?: Float32Array): boolean {
     if (!this.isReady || !this.worker) {
       return false;
     }
@@ -144,9 +174,10 @@ export class AlphabetClassifierController {
     const slot1Present = tensor[127] === 1.0;
 
     if (!slot0Present && !slot1Present) {
-      if (!this.currentResult.isIdle) {
+      if (!this.currentResult.isIdle || this.currentResult.confidence > 0) {
         this.currentResult = { ...INITIAL_IDLE_RESULT };
         this.notify();
+        this.resetTrajectory();
       }
       return false; // Bypassed worker dispatch
     }
@@ -157,10 +188,11 @@ export class AlphabetClassifierController {
     }
 
     this.isBusy = true;
-    this.worker.postMessage({
-      type: 'CLASSIFY',
-      tensor,
-    } satisfies WorkerInMessage);
+    const classifyMessage: WorkerInMessage =
+      handAnchors !== undefined
+        ? { type: 'CLASSIFY', tensor, handAnchors }
+        : { type: 'CLASSIFY', tensor };
+    this.worker.postMessage(classifyMessage);
     return true; // Dispatched to worker
   }
 
@@ -212,6 +244,9 @@ export function useAlphabetClassifier(
   const {
     modelUrl = '/models/alphabet_mlp.onnx',
     classesUrl = '/models/alphabet_classes.json',
+    dynamicModelUrl = '/models/dynamic_jz.onnx',
+    dynamicClassesUrl = '/models/dynamic_jz_classes.json',
+    handAnchors,
     threshold = DEFAULT_SENSITIVITY_THRESHOLD,
     enabled = true,
   } = options;
@@ -229,10 +264,24 @@ export function useAlphabetClassifier(
   const controllerRef = useRef<AlphabetClassifierController | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setState({
+        isReady: false,
+        error: null,
+        result: { ...INITIAL_IDLE_RESULT },
+      });
+      return;
+    }
 
     const controller = new AlphabetClassifierController(
-      { modelUrl, classesUrl, threshold, enabled },
+      {
+        modelUrl,
+        classesUrl,
+        dynamicModelUrl,
+        dynamicClassesUrl,
+        threshold,
+        enabled,
+      },
       () =>
         new Worker(new URL('../workers/inference.worker.ts', import.meta.url), {
           type: 'module',
@@ -245,8 +294,13 @@ export function useAlphabetClassifier(
     return () => {
       controller.terminate();
       controllerRef.current = null;
+      setState({
+        isReady: false,
+        error: null,
+        result: { ...INITIAL_IDLE_RESULT },
+      });
     };
-  }, [enabled, modelUrl, classesUrl]);
+  }, [enabled, modelUrl, classesUrl, dynamicModelUrl, dynamicClassesUrl]);
 
   useEffect(() => {
     controllerRef.current?.setThreshold(threshold);
@@ -254,8 +308,8 @@ export function useAlphabetClassifier(
 
   useEffect(() => {
     if (!enabled || !controllerRef.current) return;
-    controllerRef.current.processFrame(normalizedTensor);
-  }, [normalizedTensor, enabled]);
+    controllerRef.current.processFrame(normalizedTensor, handAnchors);
+  }, [normalizedTensor, handAnchors, enabled]);
 
   return {
     isReady: state.isReady,

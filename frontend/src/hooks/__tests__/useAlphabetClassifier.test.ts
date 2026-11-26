@@ -297,4 +297,154 @@ describe('useAlphabetClassifier and AlphabetClassifierController', () => {
       );
     });
   });
+
+  describe('Phase 3 Dynamic Trajectory & Standby State Reset (ALP-02, D-03, D-09, D-10)', () => {
+    it('forwards dynamicModelUrl and dynamicClassesUrl in INIT only when configured', () => {
+      createTestController({
+        dynamicModelUrl: '/models/dynamic_jz.onnx',
+        dynamicClassesUrl: '/models/dynamic_jz_classes.json',
+      });
+
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'INIT',
+        modelUrl: '/models/alphabet_mlp.onnx',
+        classesUrl: '/models/alphabet_classes.json',
+        threshold: 0.70,
+        dynamicModelUrl: '/models/dynamic_jz.onnx',
+        dynamicClassesUrl: '/models/dynamic_jz_classes.json',
+      } satisfies WorkerInMessage);
+    });
+
+    it('forwards optional handAnchors in CLASSIFY payload when defined', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+
+      const tensor = new Float32Array(128);
+      tensor[127] = 1.0;
+      const handAnchors = new Float32Array([0, 0, 0, 0, 0.5, 0.4, 0.0, 0.25]);
+
+      const dispatched = controller.processFrame(tensor, handAnchors);
+
+      expect(dispatched).toBe(true);
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'CLASSIFY',
+        tensor,
+        handAnchors,
+      } satisfies WorkerInMessage);
+    });
+
+    it('restores INITIAL_IDLE_RESULT and dispatches RESET_TRAJECTORY on zero-presence transition from active prediction', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+
+      controller.handleWorkerMessage({
+        type: 'RESULT',
+        result: {
+          predictedLabel: 'I',
+          confidence: 0.91,
+          runnerUps: [{ label: 'J', probability: 0.04 }],
+          isIdle: false,
+          latencyMs: 2.3,
+          source: 'static',
+        },
+      });
+      mockPostMessage.mockClear();
+
+      const emptyTensor = new Float32Array(128);
+      const dispatched = controller.processFrame(emptyTensor);
+
+      expect(dispatched).toBe(false);
+      expect(controller.getResult()).toEqual(INITIAL_IDLE_RESULT);
+      expect(mockPostMessage).toHaveBeenCalledTimes(1);
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'RESET_TRAJECTORY',
+      } satisfies WorkerInMessage);
+    });
+
+    it('restores INITIAL_IDLE_RESULT and dispatches RESET_TRAJECTORY on zero-presence transition from nothing / sub-threshold pose', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+
+      // Simulate 'nothing' or sub-threshold idle result with non-zero confidence and runnerUps
+      controller.handleWorkerMessage({
+        type: 'RESULT',
+        result: {
+          predictedLabel: null,
+          confidence: 0.55,
+          runnerUps: [{ label: 'A', probability: 0.55 }],
+          isIdle: true,
+          latencyMs: 1.9,
+          source: 'static',
+        },
+      });
+      mockPostMessage.mockClear();
+
+      const emptyTensor = new Float32Array(128);
+      const dispatched = controller.processFrame(emptyTensor);
+
+      expect(dispatched).toBe(false);
+      expect(controller.getResult()).toEqual(INITIAL_IDLE_RESULT);
+      expect(mockPostMessage).toHaveBeenCalledTimes(1);
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'RESET_TRAJECTORY',
+      } satisfies WorkerInMessage);
+    });
+
+    it('does not dispatch redundant RESET_TRAJECTORY when already at INITIAL_IDLE_RESULT', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+      mockPostMessage.mockClear();
+
+      const emptyTensor = new Float32Array(128);
+      controller.processFrame(emptyTensor);
+      controller.processFrame(emptyTensor);
+
+      expect(mockPostMessage).not.toHaveBeenCalled();
+    });
+
+    it('supports explicit resetTrajectory() when worker is ready', () => {
+      const controller = createTestController();
+      controller.resetTrajectory();
+      expect(mockPostMessage).not.toHaveBeenCalledWith({ type: 'RESET_TRAJECTORY' });
+
+      controller.handleWorkerMessage({ type: 'READY' });
+      controller.resetTrajectory();
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'RESET_TRAJECTORY',
+      } satisfies WorkerInMessage);
+    });
+
+    it('restores Standby state (isReady: false, error: null, INITIAL_IDLE_RESULT) on controller.reset()', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+      controller.handleWorkerMessage({
+        type: 'RESULT',
+        result: {
+          predictedLabel: 'Z',
+          confidence: 0.94,
+          runnerUps: [{ label: 'D', probability: 0.03 }],
+          isIdle: false,
+          latencyMs: 3.2,
+          source: 'dynamic',
+        },
+      });
+      controller.handleWorkerMessage({
+        type: 'ERROR',
+        error: 'Transient runtime warning',
+      });
+      onStateChange.mockClear();
+
+      controller.reset();
+
+      expect(controller.getIsReady()).toBe(false);
+      expect(controller.getIsBusy()).toBe(false);
+      expect(controller.getError()).toBeNull();
+      expect(controller.getResult()).toEqual(INITIAL_IDLE_RESULT);
+      expect(onStateChange).toHaveBeenCalledWith({
+        isReady: false,
+        error: null,
+        result: INITIAL_IDLE_RESULT,
+      });
+    });
+  });
 });
