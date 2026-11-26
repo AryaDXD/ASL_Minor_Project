@@ -25,14 +25,14 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Alphabet & Dynamic Letter Recognition
 
 - [x] **ALP-01**: System classifies 24 static ASL alphabet letters (A–Z excluding J and Z) from normalized hand landmarks with predicted label and confidence score
-- [ ] **ALP-02**: System recognizes dynamic letters J and Z using a temporal trajectory sequence model over a rolling multi-frame window
+- [x] **ALP-02**: System recognizes dynamic letters J and Z using a temporal trajectory sequence model over a rolling multi-frame window
 - [x] **ALP-03**: System detects an idle or uncertain state when confidence falls below threshold (< 0.70) or hands are lowered, preventing spurious letter classifications
 
 ### Stateful Sequence Decoding & Word Construction
 
-- [ ] **BUF-01**: Stateful sequence decoder uses temporal majority voting (minimum consecutive stable frames) and refractory cooldown to emit exactly one character per deliberate pose
-- [ ] **BUF-02**: User can view a real-time candidate letter preview before the character is committed to the text buffer
-- [ ] **BUF-03**: User can edit the accumulated fingerspelling buffer via interactive SPACE, BACKSPACE/DELETE, CLEAR, and PAUSE controls (both UI buttons and keyboard shortcuts)
+- [x] **BUF-01**: Stateful sequence decoder uses temporal majority voting (minimum consecutive stable frames) and refractory cooldown to emit exactly one character per deliberate pose
+- [x] **BUF-02**: User can view a real-time candidate letter preview before the character is committed to the text buffer
+- [x] **BUF-03**: User can edit the accumulated fingerspelling buffer via interactive SPACE, BACKSPACE/DELETE, CLEAR, and PAUSE controls (both UI buttons and keyboard shortcuts)
 
 ### Isolated Vocabulary Recognition
 
@@ -114,11 +114,11 @@ Which phases cover which requirements. Populated during roadmap creation.
 | LND-03 | Phase 1 | Complete |
 | LND-04 | Phase 1 | Complete |
 | ALP-01 | Phase 2 | Complete |
-| ALP-02 | Phase 3 | Pending |
+| ALP-02 | Phase 3 | Complete |
 | ALP-03 | Phase 2 | Complete |
-| BUF-01 | Phase 3 | Pending |
-| BUF-02 | Phase 3 | Pending |
-| BUF-03 | Phase 3 | Pending |
+| BUF-01 | Phase 3 | Complete |
+| BUF-02 | Phase 3 | Complete |
+| BUF-03 | Phase 3 | Complete |
 | SGN-01 | Phase 4 | Pending |
 | SGN-02 | Phase 4 | Pending |
 | SGN-03 | Phase 4 | Pending |
