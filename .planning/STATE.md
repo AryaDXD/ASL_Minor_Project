@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
 status: executing
-stopped_at: Completed 03-04-PLAN.md
-last_updated: "2026-11-26T11:26:40.362Z"
+stopped_at: Completed 03-05-PLAN.md
+last_updated: "2026-11-26T11:35:03.742Z"
 last_activity: 2026-11-26
 last_activity_desc: Phase 03 execution started
-state_head: 650c6626eb333bedfad040cb967364701caec7a4
+state_head: e8d2e660bef4a1baf560aebf15c25fbfc82a32ea
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
   percent: 33
 ---
 
@@ -28,7 +28,7 @@ See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updat
 ## Current Position
 
 Phase: 03 (Stateful Fingerspelling Buffer & Dynamic Letter Recognition) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Last activity: 2026-11-26 — Phase 03 execution started
 
@@ -70,6 +70,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 03 P02 | 8min | 3 tasks | 7 files |
 | Phase 03 P03 | 11min | 3 tasks | 9 files |
 | Phase 03 P04 | 4min | 3 tasks | 9 files |
+| Phase 03 P05 | 4min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 03]: Train compact DynamicJZGRU (Linear 140->64 + GRU 64 + Linear 64->3) on split-isolated J/Z/Non-Dynamic trajectories — Achieved 0.9995 Macro-F1, 0.0% static I/D & lateral bounce FP rate, and 2.15e-6 ORT CPU parity at 136 KB
 - [Phase 03]: Evaluate Camera Standby before stale error state and disambiguate resting 'nothing' via rankCandidates invariant in LiveAlphabetCard — D-09/D-10/UI-SPEC guarantees clean Standby reset and reachable Resting / Transition feedback
 - [Phase 03]: Guard inline buffer textarea blur via shouldExitEditOnBlur and enforce 4px-grid/4-size/2-weight UI-SPEC tokens — Prevents toggle-button double-fire while binding all dynamic text as escaped JSX nodes
+- [Phase 03]: Arbitrate dynamic J/Z GRU over static MLP at Math.max(threshold, 0.80) across >= 10 frames with immediate TrajectoryRingBuffer flush — Prevents duplicate dynamic frame emissions while preserving Phase 2 static INIT and idle RESULT equality
+- [Phase 03]: Reset AlphabetClassifierController and React state cleanly to Standby on enabled=false and zero-presence transitions — Fixes Phase 2 camera-stop stale state leak (D-09, D-10)
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-26T11:26:40.174Z
-Stopped at: Completed 03-04-PLAN.md
+Last session: 2026-11-26T11:35:03.551Z
+Stopped at: Completed 03-05-PLAN.md
 Resume file: None
