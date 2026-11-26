@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Stateful Fingerspelling Buffer & Dynamic Letter Recognition
 status: executing
-stopped_at: Phase 3 UI-SPEC approved
-last_updated: "2026-11-25T19:26:58.671Z"
-last_activity: 2026-11-25
-last_activity_desc: Phase 02 complete, transitioned to Phase 3
-state_head: 77cdf38aefda699390e5dda840f57cf378d2d755
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-11-26T05:18:08.418Z"
+last_activity: 2026-11-26
+last_activity_desc: Phase 03 execution started
+state_head: 7ed3795158eaffcf312b8ce7bbf881749956a0b9
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 12
-  completed_plans: 6
+  completed_plans: 7
   percent: 33
 ---
 
@@ -27,10 +27,10 @@ See: [.planning/PROJECT.md](file:///home/rouqh/asl3/.planning/PROJECT.md) (updat
 
 ## Current Position
 
-Phase: 03 (Stateful Fingerspelling Buffer & Dynamic Letter Recognition) — READY TO EXECUTE
-Plan: Not started
+Phase: 03 (Stateful Fingerspelling Buffer & Dynamic Letter Recognition) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-11-25 — Phase 02 complete, transitioned to Phase 3
+Last activity: 2026-11-26 — Phase 03 execution started
 
 Progress: [███░░░░░░░] 33%
 
@@ -66,6 +66,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01 P01 | 24min | 3 tasks | 15 files |
 | Phase 01 P02 | 12min | 3 tasks | 10 files |
 | Phase 01 P03 | 14min | 3 tasks | 10 files |
+| Phase 03 P01 | 12min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -92,6 +93,8 @@ Recent decisions affecting current work:
 - [Phase 02]: Export AlphabetMLP to ONNX Opset 17 (dynamic batch, max diff 5.72e-6) executed in dedicated Web Worker via single-thread WASM SIMD (`numThreads = 1`)
 - [Phase 02]: Hardware zero-presence bypass (indices 63 & 127) and non-blocking drop-frame backpressure preserve 30 FPS responsiveness without UI stutter
 - [Phase 02]: Vite `/wasm/` middleware confined with path traversal checks and Python deps pinned with SHA-256 lockfile (`requirements-lock.txt`, `02-SECURITY.md` verified)
+- [Phase 03]: Freeze 140-float trajectory tensor (128 static + 12 Slot 0/1 palm-scaled wrist velocity & centered position) with 1e-5 Python/TS parity — D-01/ALP-02 requires matching offline dynamic J/Z training and browser WASM inference
+- [Phase 03]: Evaluate unflipped RGB frames in record_dynamic_letters.py MediaPipe loop while mirroring only cv2.imshow preview — D-02/T-03-02 aligns offline webcam capture with browser useHandLandmarker coordinates without saving raw video
 
 ### Pending Todos
 
@@ -111,6 +114,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-25T14:32:57.900Z
-Stopped at: Phase 3 UI-SPEC approved
-Resume file: .planning/phases/03-stateful-fingerspelling-buffer-dynamic-letter-recognition/03-UI-SPEC.md
+Last session: 2026-11-26T05:18:08.277Z
+Stopped at: Completed 03-01-PLAN.md
+Resume file: None
