@@ -57,6 +57,17 @@ describe('privacy: Zero-Streaming Privacy Enforcement (DEP-03, T-01-03)', () => 
       path.join(srcDir, 'components/DeviceSelector.tsx'),
       path.join(srcDir, 'components/StatusAlerts.tsx'),
       path.join(srcDir, 'features/normalization.ts'),
+      path.join(srcDir, 'features/trajectory.ts'),
+      path.join(srcDir, 'features/sequenceDecoder.ts'),
+      path.join(srcDir, 'features/bufferControls.ts'),
+      path.join(srcDir, 'features/audioCue.ts'),
+      path.join(srcDir, 'hooks/useFingerspellingBuffer.ts'),
+      path.join(srcDir, 'components/FingerspellingBuffer.tsx'),
+      path.join(srcDir, 'components/DecoderControls.tsx'),
+      path.join(srcDir, 'components/ErrorBoundary.tsx'),
+      path.join(srcDir, 'components/LiveAlphabetCard.tsx'),
+      path.join(srcDir, 'components/LatencyBadge.tsx'),
+      path.join(srcDir, 'components/SensitivitySlider.tsx'),
       path.join(srcDir, 'App.tsx'),
     ];
 
@@ -108,21 +119,31 @@ describe('privacy: Zero-Streaming Privacy Enforcement (DEP-03, T-01-03)', () => 
     };
     expect(mockVideo.srcObject).toBe(mockStream);
 
-    // 3. Extract and normalize landmark coordinates
-    const { normalizeFrame } = await import('../features/normalization');
+    // 3. Extract and normalize landmark coordinates, wrist anchors, and trajectory tensors locally in RAM
+    const { normalizeFrame, extractHandAnchors } = await import('../features/normalization');
+    const { buildTrajectoryTensor } = await import('../features/trajectory');
     const mockHands = [
       {
         handedness: 'Right' as const,
         score: 0.99,
-        landmarks: Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0.0 })),
+        landmarks: Array.from({ length: 21 }, (_, idx) =>
+          idx === 9 ? { x: 0.5, y: 0.4, z: 0.0 } : { x: 0.5, y: 0.5, z: 0.0 }
+        ),
       },
     ];
 
     const normalizedTensor = normalizeFrame(mockHands);
+    const handAnchors = extractHandAnchors(mockHands);
+    const trajectoryTensor = buildTrajectoryTensor(
+      [normalizedTensor, normalizedTensor],
+      [handAnchors, handAnchors]
+    );
 
-    // 4. Verify 128-float tensor was computed locally in RAM
+    // 4. Verify tensors were computed locally in RAM
     expect(normalizedTensor.length).toBe(128);
     expect(normalizedTensor[127]).toBe(1.0); // Right hand presence flag
+    expect(handAnchors.length).toBe(8);
+    expect(trajectoryTensor.length).toBe(280);
 
     // 5. Assert zero egress network calls were dispatched anywhere in the lifecycle
     expect(fetchMock).not.toHaveBeenCalled();
