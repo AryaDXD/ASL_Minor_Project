@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import subprocess
+import sys
 import numpy as np
 import pytest
 import torch
@@ -362,4 +364,30 @@ def test_trained_dynamic_metrics_meet_alp02_thresholds():
         assert metrics["static_id_hold_fp_rate"] < 0.02
     if metrics.get("lateral_bounce_fp_rate") is not None:
         assert metrics["lateral_bounce_fp_rate"] < 0.02
+
+
+def test_alp02_gates_raise_value_error_under_python_o():
+    """Verify ALP-02 quality gates cannot be stripped under python -O (WR-05, T-03-16)."""
+    code = (
+        "import torch\n"
+        "from asl.models import DYNAMIC_CLASSES, DynamicJZGRU\n"
+        "from scripts.train_dynamic import evaluate_dynamic_model\n"
+        "torch.manual_seed(0)\n"
+        "model = DynamicJZGRU()\n"
+        "x = torch.zeros((6, 24, 140), dtype=torch.float32)\n"
+        "y = torch.tensor([0, 1, 2, 0, 1, 2], dtype=torch.long)\n"
+        "try:\n"
+        "    evaluate_dynamic_model(model, x, y, DYNAMIC_CLASSES, min_macro_f1=1.1)\n"
+        "except ValueError as exc:\n"
+        "    assert 'ALP-02 VIOLATION' in str(exc), str(exc)\n"
+        "    raise SystemExit(0)\n"
+        "raise SystemExit(1)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-O", "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"python -O gate failed: stdout={proc.stdout!r}, stderr={proc.stderr!r}"
 

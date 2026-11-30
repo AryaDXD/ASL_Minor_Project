@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import subprocess
+import sys
 import numpy as np
 import onnx
 import onnxruntime as ort
@@ -115,3 +117,37 @@ def test_export_dynamic_and_verify_roundtrip(tmp_path: Path):
     assert onnx_path.exists()
     assert classes_path.exists()
     assert json.loads(classes_path.read_text(encoding="utf-8")) == ["J", "Z", "Non-Dynamic"]
+
+
+def test_ort_parity_gate_raises_value_error_under_python_o(tmp_path: Path):
+    """Verify CPU ORT parity gate cannot be stripped under python -O (WR-05, T-03-16)."""
+    torch.manual_seed(123)
+    model = DynamicJZGRU()
+    ckpt_path = tmp_path / "dynamic_jz.pth"
+    onnx_path = tmp_path / "dynamic_jz.onnx"
+    classes_path = tmp_path / "dynamic_jz_classes.json"
+    torch.save(model.state_dict(), ckpt_path)
+
+    code = (
+        "from pathlib import Path\n"
+        "from scripts.export_dynamic_onnx import export_dynamic_and_verify\n"
+        "try:\n"
+        "    export_dynamic_and_verify(\n"
+        f"        checkpoint_path=Path({str(ckpt_path)!r}),\n"
+        f"        onnx_output_path=Path({str(onnx_path)!r}),\n"
+        f"        classes_json_path=Path({str(classes_path)!r}),\n"
+        "        metrics_path=None,\n"
+        "        tolerance=0.0,\n"
+        "    )\n"
+        "except ValueError as exc:\n"
+        "    assert 'PARITY FAILURE' in str(exc), str(exc)\n"
+        "    raise SystemExit(0)\n"
+        "raise SystemExit(1)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-O", "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"python -O parity gate failed: stdout={proc.stdout!r}, stderr={proc.stderr!r}"

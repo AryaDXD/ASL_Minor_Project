@@ -144,9 +144,10 @@ def export_dynamic_and_verify(
         print(
             f"  Batch {batch_size:2d} CPU ORT parity max diff: {batch_diff:.2e} (tol < {tolerance})"
         )
-        assert batch_diff < tolerance, (
-            f"PARITY FAILURE at batch={batch_size}: max diff {batch_diff} >= {tolerance}"
-        )
+        if batch_diff >= tolerance:
+            raise ValueError(
+                f"PARITY FAILURE at batch={batch_size}: max diff {batch_diff} >= {tolerance}"
+            )
 
     print(f"[PASSED] CPU ORT numerical parity confirmed ({overall_max_diff:.2e} < {tolerance}).")
 

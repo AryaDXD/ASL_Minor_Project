@@ -317,18 +317,20 @@ def evaluate_dynamic_model(
     if subtype_fp_rates:
         print(f"Per-subtype Negative FP Rates:   {subtype_fp_rates}")
 
-    assert macro_f1 >= min_macro_f1, (
-        f"ALP-02 VIOLATION: Macro-F1 is {macro_f1:.4f}, below threshold {min_macro_f1}"
-    )
-    assert non_dynamic_fp_rate < max_non_dynamic_fp_rate, (
-        f"ALP-02 VIOLATION: Non-Dynamic FP rate {non_dynamic_fp_rate:.4f} >= {max_non_dynamic_fp_rate}"
-    )
-    if static_id_fp_rate is not None:
-        assert static_id_fp_rate < max_non_dynamic_fp_rate, (
+    if macro_f1 < min_macro_f1:
+        raise ValueError(
+            f"ALP-02 VIOLATION: Macro-F1 is {macro_f1:.4f}, below threshold {min_macro_f1}"
+        )
+    if non_dynamic_fp_rate >= max_non_dynamic_fp_rate:
+        raise ValueError(
+            f"ALP-02 VIOLATION: Non-Dynamic FP rate {non_dynamic_fp_rate:.4f} >= {max_non_dynamic_fp_rate}"
+        )
+    if static_id_fp_rate is not None and static_id_fp_rate >= max_non_dynamic_fp_rate:
+        raise ValueError(
             f"ALP-02 VIOLATION: Static I/D hold FP rate {static_id_fp_rate:.4f} >= {max_non_dynamic_fp_rate}"
         )
-    if lateral_bounce_fp_rate is not None:
-        assert lateral_bounce_fp_rate < max_non_dynamic_fp_rate, (
+    if lateral_bounce_fp_rate is not None and lateral_bounce_fp_rate >= max_non_dynamic_fp_rate:
+        raise ValueError(
             f"ALP-02 VIOLATION: Lateral I/D bounce FP rate {lateral_bounce_fp_rate:.4f} >= {max_non_dynamic_fp_rate}"
         )
 
@@ -395,9 +397,10 @@ def run_training_pipeline(
         sample_tags=test_tags,
     )
 
-    # Assert strictly finite parameters prior to serialization (T-03-06)
+    # Enforce strictly finite parameters prior to serialization (T-03-06)
     for param_name, param in model.named_parameters():
-        assert torch.isfinite(param).all(), f"Non-finite weight detected in '{param_name}'"
+        if not torch.isfinite(param).all():
+            raise ValueError(f"Non-finite weight detected in '{param_name}'")
 
     checkpoint_path = models_dir / "dynamic_jz.pth"
     torch.save(model.state_dict(), checkpoint_path)
