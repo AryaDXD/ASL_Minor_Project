@@ -25,7 +25,7 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Alphabet & Dynamic Letter Recognition
 
 - [x] **ALP-01**: System classifies 24 static ASL alphabet letters (A–Z excluding J and Z) from normalized hand landmarks with predicted label and confidence score
-- [ ] **ALP-02**: System recognizes dynamic letters J and Z using a temporal trajectory sequence model over a rolling multi-frame window
+- [x] **ALP-02**: System recognizes dynamic letters J and Z using a temporal trajectory sequence model over a rolling multi-frame window
 - [x] **ALP-03**: System detects an idle or uncertain state when confidence falls below threshold (< 0.70) or hands are lowered, preventing spurious letter classifications
 
 ### Stateful Sequence Decoding & Word Construction
@@ -114,7 +114,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | LND-03 | Phase 1 | Complete |
 | LND-04 | Phase 1 | Complete |
 | ALP-01 | Phase 2 | Complete |
-| ALP-02 | Phase 3 | Gaps Found |
+| ALP-02 | Phase 3 | Complete |
 | ALP-03 | Phase 2 | Complete |
 | BUF-01 | Phase 3 | Gaps Found |
 | BUF-02 | Phase 3 | Gaps Found |

@@ -1,7 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import {
   AlphabetClassifierController,
   INITIAL_IDLE_RESULT,
+  useAlphabetClassifier,
+  type UseAlphabetClassifierReturn,
 } from '../useAlphabetClassifier';
 import type {
   WorkerInMessage,
@@ -444,6 +448,192 @@ describe('useAlphabetClassifier and AlphabetClassifierController', () => {
         isReady: false,
         error: null,
         result: INITIAL_IDLE_RESULT,
+      });
+    });
+  });
+
+  describe('useAlphabetClassifier React lifecycle (D-09, D-10)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    function createMinimalDomContainer() {
+      const makeNode = (nodeType: number, tagName?: string): any => ({
+        nodeType,
+        tagName,
+        nodeName: tagName ?? (nodeType === 3 ? '#text' : '#comment'),
+        childNodes: [],
+        firstChild: null,
+        nextSibling: null,
+        parentNode: null,
+        style: {},
+        textContent: '',
+        nodeValue: '',
+        setAttribute: vi.fn(),
+        removeAttribute: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        appendChild(child: any) {
+          child.parentNode = this;
+          if (this.childNodes.length > 0) {
+            this.childNodes[this.childNodes.length - 1].nextSibling = child;
+          }
+          this.childNodes.push(child);
+          this.firstChild = this.childNodes[0] ?? null;
+          return child;
+        },
+        insertBefore(child: any, ref: any) {
+          if (!ref) return this.appendChild(child);
+          const idx = this.childNodes.indexOf(ref);
+          if (idx === -1) return this.appendChild(child);
+          child.parentNode = this;
+          this.childNodes.splice(idx, 0, child);
+          for (let i = 0; i < this.childNodes.length; i++) {
+            this.childNodes[i].nextSibling = this.childNodes[i + 1] ?? null;
+          }
+          this.firstChild = this.childNodes[0] ?? null;
+          return child;
+        },
+        removeChild(child: any) {
+          const idx = this.childNodes.indexOf(child);
+          if (idx !== -1) {
+            this.childNodes.splice(idx, 1);
+            child.parentNode = null;
+            for (let i = 0; i < this.childNodes.length; i++) {
+              this.childNodes[i].nextSibling = this.childNodes[i + 1] ?? null;
+            }
+            this.firstChild = this.childNodes[0] ?? null;
+          }
+          return child;
+        },
+      });
+
+      const mockDocument: any = {
+        nodeType: 9,
+        activeElement: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        createElement: (tag: string) => {
+          const el = makeNode(1, tag.toUpperCase());
+          el.ownerDocument = mockDocument;
+          return el;
+        },
+        createTextNode: (text: string) => {
+          const txt = makeNode(3);
+          txt.textContent = text;
+          txt.nodeValue = text;
+          txt.ownerDocument = mockDocument;
+          return txt;
+        },
+        createComment: (text: string) => {
+          const cmt = makeNode(8);
+          cmt.textContent = text;
+          cmt.ownerDocument = mockDocument;
+          return cmt;
+        },
+        createDocumentFragment: () => {
+          const frag = makeNode(11);
+          frag.ownerDocument = mockDocument;
+          return frag;
+        },
+      };
+
+      const container = mockDocument.createElement('div');
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+      vi.stubGlobal('document', mockDocument);
+      vi.stubGlobal('window', {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        HTMLIFrameElement: function HTMLIFrameElement() {},
+        HTMLElement: function HTMLElement() {},
+      });
+      return container as HTMLElement;
+    }
+
+    it('cleanly resets React state to Standby (isReady: false, error: null, INITIAL_IDLE_RESULT) when enabled transitions true -> false', () => {
+      const container = createMinimalDomContainer();
+      const root = createRoot(container);
+
+      const workerTerminate = vi.fn();
+      const workerPostMessage = vi.fn();
+      const mockWorkerInstance: any = {
+        postMessage: workerPostMessage,
+        terminate: workerTerminate,
+        onmessage: null,
+        onerror: null,
+      };
+      vi.stubGlobal(
+        'Worker',
+        vi.fn(() => mockWorkerInstance)
+      );
+
+      let hookState!: UseAlphabetClassifierReturn;
+      function HookHarness(props: {
+        tensor: Float32Array;
+        enabled: boolean;
+      }) {
+        hookState = useAlphabetClassifier(props.tensor, {
+          enabled: props.enabled,
+        });
+        return React.createElement(
+          'div',
+          null,
+          hookState.result.predictedLabel ?? 'IDLE'
+        );
+      }
+
+      const tensor = new Float32Array(128);
+      tensor[127] = 1.0;
+
+      act(() => {
+        root.render(
+          React.createElement(HookHarness, { tensor, enabled: true })
+        );
+      });
+
+      act(() => {
+        mockWorkerInstance.onmessage?.({
+          data: { type: 'READY' },
+        } as unknown as MessageEvent<WorkerOutMessage>);
+      });
+
+      act(() => {
+        mockWorkerInstance.onmessage?.({
+          data: {
+            type: 'RESULT',
+            result: {
+              predictedLabel: 'A',
+              confidence: 0.92,
+              runnerUps: [],
+              isIdle: false,
+              latencyMs: 4.5,
+              source: 'static',
+            },
+          },
+        } as unknown as MessageEvent<WorkerOutMessage>);
+      });
+
+      expect(hookState.isReady).toBe(true);
+      expect(hookState.result.predictedLabel).toBe('A');
+
+      // Re-render with enabled: false -> Standby reset + worker.terminate()
+      act(() => {
+        root.render(
+          React.createElement(HookHarness, {
+            tensor: new Float32Array(128),
+            enabled: false,
+          })
+        );
+      });
+
+      expect(hookState.isReady).toBe(false);
+      expect(hookState.error).toBeNull();
+      expect(hookState.result).toEqual(INITIAL_IDLE_RESULT);
+      expect(workerTerminate).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        root.unmount();
       });
     });
   });

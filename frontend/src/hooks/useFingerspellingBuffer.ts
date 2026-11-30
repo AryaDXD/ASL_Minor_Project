@@ -129,9 +129,9 @@ export function useFingerspellingBuffer(
     };
   }, []);
 
-  // Process fresh classification frames; reset decoder state on camera Standby while keeping bufferText (D-09)
+  // Process fresh classification frames; reset decoder state on camera Standby or manual edit mode while keeping bufferText (D-09, WR-01)
   useEffect(() => {
-    if (!isCameraActive || !isClassifierReady) {
+    if (!isCameraActive || !isClassifierReady || isEditing) {
       decoder.reset();
       lastProcessedResultRef.current = null;
       setDecoderSnapshot({ ...INITIAL_DECODER_SNAPSHOT });
@@ -155,7 +155,7 @@ export function useFingerspellingBuffer(
     const snapshot = decoder.process(result, handAnchorsRef.current, nowMs);
     setDecoderSnapshot(snapshot);
 
-    if (snapshot.committedChar && !isPausedRef.current) {
+    if (snapshot.committedChar && !isPausedRef.current && !isEditingRef.current) {
       const committed = snapshot.committedChar;
       setBufferTextState((prev) => prev + committed);
 
@@ -172,10 +172,13 @@ export function useFingerspellingBuffer(
         audioCue.playCommitClick();
       }
     }
-  }, [result, isCameraActive, isClassifierReady, decoder, audioCue]);
+  }, [result, isCameraActive, isClassifierReady, isEditing, decoder, audioCue]);
 
   const setBufferText = useCallback((nextText: string) => {
     setBufferTextState(nextText);
+    if (nextText.length === 0) {
+      setIsClearConfirmOpen(false);
+    }
   }, []);
 
   const setPresetId = useCallback(
@@ -192,13 +195,7 @@ export function useFingerspellingBuffer(
     setIsPaused(nextPaused);
     decoder.setPaused(nextPaused);
     if (nextPaused) {
-      setDecoderSnapshot((prev) => ({
-        ...prev,
-        candidateLabel: null,
-        ghostLabel: null,
-        dwellProgress: 0,
-        committedChar: null,
-      }));
+      setDecoderSnapshot({ ...INITIAL_DECODER_SNAPSHOT });
     }
   }, [decoder]);
 
@@ -216,6 +213,7 @@ export function useFingerspellingBuffer(
   }, []);
 
   const requestClear = useCallback(() => {
+    if (!hasTextRef.current) return;
     setIsClearConfirmOpen(true);
   }, []);
 
@@ -238,7 +236,13 @@ export function useFingerspellingBuffer(
   }, []);
 
   const handleBackspace = useCallback(() => {
-    setBufferTextState((prev) => backspaceChar(prev));
+    setBufferTextState((prev) => {
+      const next = backspaceChar(prev);
+      if (next.length === 0) {
+        setIsClearConfirmOpen(false);
+      }
+      return next;
+    });
   }, []);
 
   // Register focus-guarded global window keyboard shortcuts (BUF-03, T-03-03)

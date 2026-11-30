@@ -73,7 +73,7 @@ Plans:
   1. User signing dynamic letters J and Z with motion strokes receives correct classifications via temporal trajectory sequence modeling.
   2. User holding a continuous handshape receives exactly one committed character via temporal majority voting and refractory debouncing rather than repeated character flooding.
   3. User sees a real-time candidate letter preview before commitment and can modify the accumulated fingerspelling buffer using interactive SPACE, BACKSPACE/DELETE, CLEAR, and PAUSE controls via UI buttons or keyboard shortcuts.
-**Plans**: 6/6 plans executed
+**Plans**: 7/8 plans executed (6 executed + 2 gap-closure)
 
 Plans:
 **Wave 1**
@@ -89,6 +89,10 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 03-06-PLAN.md — Camera/Status UI Polish, Full Dashboard Integration & Zero-Streaming Privacy Audit
+
+**Gap Closure (Wave 1)**
+- [ ] 03-07-PLAN.md — Strict 120ms Release Gap, Buffer Edit/Clear Guards & Runtime React Lifecycle Tests
+- [x] 03-08-PLAN.md — Non-Finite Static Tensor Guards & Optimized-Python (python -O) Quality/Parity Gates
 **UI hint**: yes
 
 ### Phase 4: Isolated Vocabulary Recognition
@@ -136,7 +140,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 |-------|----------------|--------|-----------|
 | 1. Camera Ingestion, Landmark Perception & Normalization Pipeline | 3/3 | Complete    | 2026-11-24 |
 | 2. Static Alphabet Modeling & CPU Browser Inference | 3/3 | Complete    | 2026-11-25 |
-| 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 6/6 | In Progress | - |
+| 3. Stateful Fingerspelling Buffer & Dynamic Letter Recognition | 7/8 | In Progress | - |
 | 4. Isolated Vocabulary Recognition | 0/TBD | Not started | - |
 | 5. Intermediate Representation & Guardrailed LLM Interpretation | 0/TBD | Not started | - |
 | 6. Signer-Independent Academic Evaluation & Provenance | 0/TBD | Not started | - |
