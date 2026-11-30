@@ -411,4 +411,54 @@ describe('sequenceDecoder: temporal dwell & repeat-guard suite', () => {
     expect(idleSnap.dwellProgress).toBe(0);
     expect(idleSnap.committedChar).toBeNull();
   });
+
+  it('does not unlock repeatLocked on 3 consecutive idle frames spanning < 120ms at 30 FPS (WR-02)', () => {
+    const decoder = new SequenceDecoder('fast');
+    const committed: string[] = [];
+
+    for (const t of [0, 80, 160, 240]) {
+      const s = decoder.process(makeResult('L'), undefined, t);
+      if (s.committedChar) committed.push(s.committedChar);
+    }
+    expect(committed).toEqual(['L']);
+
+    // Advance past fast cooldown (240 + 280 = 520ms)
+    const baseT = 600;
+    decoder.process(makeResult(null, { isIdle: true }), undefined, baseT + 33);
+    decoder.process(makeResult(null, { isIdle: true }), undefined, baseT + 66);
+    decoder.process(makeResult(null, { isIdle: true }), undefined, baseT + 99);
+
+    // 3 idle frames spanning only 66ms (< 120ms RELEASE_GAP_MS) must stay locked
+    const resumedTooSoon = decoder.process(makeResult('L'), undefined, baseT + 105);
+    expect(resumedTooSoon.isRepeatGuarded).toBe(true);
+    expect(resumedTooSoon.committedChar).toBeNull();
+
+    // Feed an idle gap spanning >= 120ms (t+200ms -> t+320ms)
+    decoder.process(makeResult(null, { isIdle: true }), undefined, baseT + 200);
+    decoder.process(makeResult(null, { isIdle: true }), undefined, baseT + 320);
+
+    for (const t of [baseT + 360, baseT + 440, baseT + 520, baseT + 600]) {
+      const s = decoder.process(makeResult('L'), undefined, t);
+      if (s.committedChar) committed.push(s.committedChar);
+    }
+    expect(committed).toEqual(['L', 'L']);
+  });
+
+  it('prevents cross-slot second hand from triggering lateral-bounce repeat unlock (IN-03)', () => {
+    const decoder = new SequenceDecoder('fast');
+    const leftOnly = new Float32Array([0.4, 0.5, 0, 0.2, 0, 0, 0, 0]);
+    const committed: string[] = [];
+
+    for (const t of [0, 80, 160, 240]) {
+      const s = decoder.process(makeResult('L'), leftOnly, t);
+      if (s.committedChar) committed.push(s.committedChar);
+    }
+    expect(committed).toEqual(['L']);
+
+    // Advance past fast cooldown (240 + 280 = 520ms) and introduce displaced Right-slot hand
+    const bothWithDisplacedRight = new Float32Array([0.4, 0.5, 0, 0.2, 0.8, 0.5, 0, 0.2]);
+    const crossSlot = decoder.process(makeResult('L'), bothWithDisplacedRight, 600);
+    expect(crossSlot.isRepeatGuarded).toBe(true);
+    expect(crossSlot.committedChar).toBeNull();
+  });
 });

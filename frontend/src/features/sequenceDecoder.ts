@@ -27,6 +27,7 @@ interface VoteEntry {
 }
 
 interface WristAnchor {
+  slot: 'left' | 'right';
   x: number;
   y: number;
   dPalm: number;
@@ -57,7 +58,7 @@ function extractActiveAnchor(handAnchors?: Float32Array): WristAnchor | null {
     const rx = handAnchors[4];
     const ry = handAnchors[5];
     if (Number.isFinite(rx) && Number.isFinite(ry)) {
-      return { x: rx, y: ry, dPalm: rightPalm };
+      return { slot: 'right', x: rx, y: ry, dPalm: rightPalm };
     }
   }
 
@@ -66,7 +67,7 @@ function extractActiveAnchor(handAnchors?: Float32Array): WristAnchor | null {
     const lx = handAnchors[0];
     const ly = handAnchors[1];
     if (Number.isFinite(lx) && Number.isFinite(ly)) {
-      return { x: lx, y: ly, dPalm: leftPalm };
+      return { slot: 'left', x: lx, y: ly, dPalm: leftPalm };
     }
   }
 
@@ -90,7 +91,6 @@ export class SequenceDecoder {
   private suppressedLabels: string[] = [];
   private anchorAtCommit: WristAnchor | null = null;
   private idleStartMs: number | null = null;
-  private idleFrameCount = 0;
 
   constructor(presetId: SpeedPresetId = 'balanced') {
     this.preset = SPEED_PRESETS[presetId] ?? SPEED_PRESETS.balanced;
@@ -112,7 +112,6 @@ export class SequenceDecoder {
       this.candidateStartMs = null;
       this.voteWindow = [];
       this.idleStartMs = null;
-      this.idleFrameCount = 0;
     }
   }
 
@@ -127,7 +126,6 @@ export class SequenceDecoder {
     this.suppressedLabels = [];
     this.anchorAtCommit = null;
     this.idleStartMs = null;
-    this.idleFrameCount = 0;
   }
 
   public process(
@@ -142,7 +140,6 @@ export class SequenceDecoder {
       this.candidateStartMs = null;
       this.voteWindow = [];
       this.idleStartMs = null;
-      this.idleFrameCount = 0;
       return { ...INITIAL_DECODER_SNAPSHOT };
     }
 
@@ -164,9 +161,8 @@ export class SequenceDecoder {
       if (this.idleStartMs === null) {
         this.idleStartMs = safeNow;
       }
-      this.idleFrameCount += 1;
 
-      if (safeNow - this.idleStartMs >= RELEASE_GAP_MS || this.idleFrameCount >= 3) {
+      if (safeNow - this.idleStartMs >= RELEASE_GAP_MS) {
         this.repeatLocked = false;
         this.voteWindow = [];
       }
@@ -185,12 +181,11 @@ export class SequenceDecoder {
 
     // Exiting idle into an active prediction: evaluate single-notification zero-presence release gap
     if (this.idleStartMs !== null) {
-      if (safeNow - this.idleStartMs >= RELEASE_GAP_MS || this.idleFrameCount >= 3) {
+      if (safeNow - this.idleStartMs >= RELEASE_GAP_MS) {
         this.repeatLocked = false;
         this.voteWindow = [];
       }
       this.idleStartMs = null;
-      this.idleFrameCount = 0;
     }
 
     // Immediate dynamic J/Z commit on completed temporal stroke (D-04)
@@ -255,7 +250,7 @@ export class SequenceDecoder {
     if (label === this.lastCommittedLabel && this.repeatLocked) {
       if (safeNow >= this.cooldownUntil) {
         const currentAnchor = extractActiveAnchor(handAnchors);
-        if (currentAnchor && this.anchorAtCommit) {
+        if (currentAnchor && this.anchorAtCommit && currentAnchor.slot === this.anchorAtCommit.slot) {
           const dSlide =
             Math.hypot(
               currentAnchor.x - this.anchorAtCommit.x,
