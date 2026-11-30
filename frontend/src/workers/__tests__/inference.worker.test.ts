@@ -186,6 +186,35 @@ describe('inference.worker lifecycle and protocol', () => {
       );
       expect(mockSessionRun).not.toHaveBeenCalled();
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'rejects 128-float tensor containing %s with ERROR envelope and never calls session.run (WR-03, T-03-15)',
+      async (badValue) => {
+        setSessionForTesting(
+          {
+            inputNames: ['input'],
+            outputNames: ['output'],
+            run: mockSessionRun,
+          } as unknown as ort.InferenceSession,
+          mockClasses
+        );
+
+        const badTensor = new Float32Array(128);
+        badTensor[127] = 1.0; // Hand present
+        badTensor[5] = badValue;
+
+        await handleWorkerMessage({ type: 'CLASSIFY', tensor: badTensor }, mockPostMessage);
+
+        expect(mockPostMessage).toHaveBeenCalledWith({
+          type: 'ERROR',
+          error: 'Invalid tensor input: non-finite value at index 5',
+        });
+        expect(mockPostMessage).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'RESULT' })
+        );
+        expect(mockSessionRun).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('Dual-model dynamic J/Z trajectory lifecycle (ALP-02, D-03, D-04)', () => {

@@ -232,6 +232,18 @@ export async function handleWorkerMessage(
       return;
     }
 
+    // Threat model T-03-15 mitigation (WR-03):
+    // Reject non-finite values in 128-float tensor prior to isZeroPresence/session.run
+    for (let i = 0; i < tensor.length; i++) {
+      if (!Number.isFinite(tensor[i])) {
+        postMsg({
+          type: 'ERROR',
+          error: `Invalid tensor input: non-finite value at index ${i}`,
+        });
+        return;
+      }
+    }
+
     // Threat model T-03-09 mitigation:
     // Validate optional 8-float finite handAnchors prior to TrajectoryRingBuffer push
     if (data.handAnchors !== undefined) {

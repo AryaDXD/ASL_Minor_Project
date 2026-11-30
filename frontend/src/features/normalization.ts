@@ -47,14 +47,17 @@ function writeHandSlot(target: Float32Array, offset: number, points: LandmarkPoi
 
   // Rigid anatomical palm distance (D-04)
   const dPalm = computePalmDistance(p0, p9);
-  const scale = dPalm > 1e-6 ? 1.0 / dPalm : 1.0;
+  const scale = Number.isFinite(dPalm) && dPalm > 1e-6 ? 1.0 / dPalm : 1.0;
 
   for (let i = 0; i < POINTS_PER_HAND; i++) {
     const pt = points[i];
     const base = offset + i * FLOATS_PER_COORDINATE;
-    target[base] = Math.fround((pt.x - p0.x) * scale);
-    target[base + 1] = Math.fround((pt.y - p0.y) * scale);
-    target[base + 2] = Math.fround((pt.z - p0.z) * scale);
+    const vx = (pt.x - p0.x) * scale;
+    const vy = (pt.y - p0.y) * scale;
+    const vz = (pt.z - p0.z) * scale;
+    target[base] = Number.isFinite(vx) ? Math.fround(vx) : 0;
+    target[base + 1] = Number.isFinite(vy) ? Math.fround(vy) : 0;
+    target[base + 2] = Number.isFinite(vz) ? Math.fround(vz) : 0;
   }
 
   // Presence flag at index 63 of hand slot (D-02, D-03)

@@ -175,4 +175,43 @@ describe('normalization parity suite', () => {
       }
     }
   });
+
+  it('sanitizes NaN and Infinity landmark coordinates to 0 (WR-03, T-03-15)', () => {
+    const canonical = getCase('canonical_right_hand');
+    const badHand: HandDetection = {
+      handedness: 'Right',
+      score: 0.99,
+      landmarks: canonical.input[0].landmarks.map((pt, idx) => {
+        if (idx === 1) {
+          return { x: Number.NaN, y: Number.POSITIVE_INFINITY, z: Number.NEGATIVE_INFINITY };
+        }
+        return { ...pt };
+      }),
+    };
+
+    const tensor = normalizeFrame([badHand]);
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(Number.isFinite(tensor[i])).toBe(true);
+    }
+    // Landmark 1 in Right slot (offset 64 + 3..5) must be sanitized to 0
+    expect(tensor[64 + 3]).toBe(0);
+    expect(tensor[64 + 4]).toBe(0);
+    expect(tensor[64 + 5]).toBe(0);
+    // Presence flag remains 1.0
+    expect(tensor[127]).toBe(1.0);
+
+    // Also test non-finite p0/p9 (dPalm becomes NaN)
+    const badPalmHand: HandDetection = {
+      handedness: 'Right',
+      score: 0.99,
+      landmarks: canonical.input[0].landmarks.map((pt, idx) =>
+        idx === 0 ? { x: Number.NaN, y: pt.y, z: pt.z } : { ...pt }
+      ),
+    };
+    const badPalmTensor = normalizeFrame([badPalmHand]);
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(Number.isFinite(badPalmTensor[i])).toBe(true);
+    }
+    expect(badPalmTensor[127]).toBe(1.0);
+  });
 });
