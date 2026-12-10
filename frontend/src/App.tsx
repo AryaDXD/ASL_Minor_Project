@@ -21,7 +21,14 @@ import {
 } from './features/normalization';
 import { useAlphabetClassifier } from './hooks/useAlphabetClassifier';
 import { useFingerspellingBuffer } from './hooks/useFingerspellingBuffer';
-import { DEFAULT_SENSITIVITY_THRESHOLD } from './types/inference';
+import { usePushToSign } from './hooks/usePushToSign';
+import {
+  DEFAULT_SENSITIVITY_THRESHOLD,
+  DEFAULT_VOCAB_CONFIDENCE_THRESHOLD,
+  MAX_VOCAB_CONFIDENCE_THRESHOLD,
+  MIN_VOCAB_CONFIDENCE_THRESHOLD,
+  type RecognitionMode,
+} from './types/inference';
 import { CameraFeed } from './components/CameraFeed';
 import { DeviceSelector } from './components/DeviceSelector';
 import { StatusAlerts } from './components/StatusAlerts';
@@ -30,6 +37,9 @@ import { LiveAlphabetCard } from './components/LiveAlphabetCard';
 import { FingerspellingBuffer } from './components/FingerspellingBuffer';
 import { DecoderControls } from './components/DecoderControls';
 import { SensitivitySlider } from './components/SensitivitySlider';
+import { ModeSwitcher } from './components/ModeSwitcher';
+import { PushToSignButton } from './components/PushToSignButton';
+import { VocabularyCard } from './components/VocabularyCard';
 
 export const App: React.FC = () => {
   const {
@@ -48,10 +58,21 @@ export const App: React.FC = () => {
   const [isMirrored, setIsMirrored] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const [recognitionMode, setRecognitionMode] = useState<RecognitionMode>('fingerspelling');
   const [threshold, setThreshold] = useState(DEFAULT_SENSITIVITY_THRESHOLD);
+  const [vocabThreshold, setVocabThreshold] = useState(DEFAULT_VOCAB_CONFIDENCE_THRESHOLD);
+  const [recentGlosses, setRecentGlosses] = useState<string[]>([]);
 
   const handleThresholdChange = useCallback((nextThreshold: number) => {
     setThreshold((prev) => (Math.abs(nextThreshold - prev) < 1e-4 ? prev : nextThreshold));
+  }, []);
+
+  const handleVocabThresholdChange = useCallback((nextThreshold: number) => {
+    setVocabThreshold((prev) => (Math.abs(nextThreshold - prev) < 1e-4 ? prev : nextThreshold));
+  }, []);
+
+  const handleClearRecentGlosses = useCallback(() => {
+    setRecentGlosses([]);
   }, []);
 
   const toggleSkeleton = useCallback(() => setShowSkeleton((prev) => !prev), []);
@@ -89,16 +110,56 @@ export const App: React.FC = () => {
     return extractHandAnchors(handDetections);
   }, [handDetections]);
 
-  // Real-time ASL alphabet classifier Web Worker hook (static MLP + dynamic J/Z GRU)
+  // Real-time ASL alphabet classifier Web Worker hook (static MLP + dynamic J/Z GRU + lazy WLASL100)
   const {
     isReady: isClassifierReady,
     error: classifierError,
     result: alphabetResult,
+    vocabReady,
+    vocabError,
+    vocabResult,
+    initVocab,
+    classifyClip,
   } = useAlphabetClassifier(normalizedTensor, {
     threshold,
     enabled: isStreaming,
     handAnchors,
+    pauseAlphabetInference: recognitionMode === 'vocabulary',
   });
+
+  // Lazy-initialize Vocabulary ONNX model when camera is streaming and Vocabulary mode is active
+  useEffect(() => {
+    if (isStreaming && isClassifierReady && recognitionMode === 'vocabulary' && !vocabReady) {
+      initVocab();
+    }
+  }, [isStreaming, isClassifierReady, recognitionMode, vocabReady, initVocab]);
+
+  // Append accepted non-Unknown glosses to Recent Recognized Glosses
+  const lastAppendedVocabResultRef = useRef<typeof vocabResult>(null);
+  useEffect(() => {
+    if (
+      vocabResult &&
+      vocabResult !== lastAppendedVocabResultRef.current &&
+      !vocabResult.isUnknown &&
+      vocabResult.predictedGloss
+    ) {
+      lastAppendedVocabResultRef.current = vocabResult;
+      const gloss = vocabResult.predictedGloss;
+      setRecentGlosses((prev) => [...prev, gloss]);
+    }
+  }, [vocabResult]);
+
+  // Push-to-Sign clip recording hook (active only in Vocabulary mode when camera & vocab engine are ready)
+  const pushToSign = usePushToSign({
+    enabled: isStreaming && recognitionMode === 'vocabulary' && vocabReady,
+    normalizedTensor,
+    handAnchors,
+    confidenceThreshold: vocabThreshold,
+    classifyClip,
+    vocabResult,
+  });
+
+  const activeVocabResult = pushToSign.localResult ?? vocabResult;
 
   // Track recent inference FPS across a 1-second rolling timestamp window
   const [currentFps, setCurrentFps] = useState(0);
@@ -120,12 +181,13 @@ export const App: React.FC = () => {
     setCurrentFps(recent.length);
   }, [isStreaming, alphabetResult]);
 
-  // Stateful sequence decoder and editable fingerspelling buffer (D-09 preserves bufferText on Standby)
+  // Stateful sequence decoder and editable fingerspelling buffer (D-09 preserves bufferText on Standby & mode switch)
   const bufferState = useFingerspellingBuffer({
     result: alphabetResult,
     handAnchors,
     isCameraActive: isStreaming,
     isClassifierReady,
+    isKeyboardEnabled: recognitionMode === 'fingerspelling',
   });
 
   const handleStartEditing = useCallback(() => {
@@ -331,50 +393,90 @@ export const App: React.FC = () => {
           </div>
         </section>
 
-        {/* Right Column: Live Recognition, Fingerspelling Buffer, Decoder Controls, Sensitivity & Inspector (5 cols) */}
+        {/* Right Column: Mode Switcher, Live Recognition / Vocabulary Stack & Inspector (5 cols) */}
         <section className="lg:col-span-5 flex flex-col space-y-4">
-          <LiveAlphabetCard
-            result={alphabetResult}
-            isReady={isClassifierReady}
-            error={classifierError}
-            isCameraActive={isStreaming}
-            dwellProgress={bufferState.decoderSnapshot.dwellProgress}
-            isRepeatGuarded={bufferState.decoderSnapshot.isRepeatGuarded}
-            isPaused={bufferState.isPaused}
-            fps={currentFps}
+          <ModeSwitcher
+            mode={recognitionMode}
+            onModeChange={setRecognitionMode}
           />
 
-          <FingerspellingBuffer
-            bufferText={bufferState.bufferText}
-            ghostLabel={bufferState.decoderSnapshot.ghostLabel}
-            isPaused={bufferState.isPaused}
-            isEditing={bufferState.isEditing}
-            isClearConfirmOpen={bufferState.isClearConfirmOpen}
-            justCommittedPulse={bufferState.justCommittedPulse}
-            isClassifierReady={isClassifierReady}
-            onBufferTextChange={bufferState.setBufferText}
-            onInsertSpace={bufferState.handleInsertSpace}
-            onBackspace={bufferState.handleBackspace}
-            onRequestClear={bufferState.requestClear}
-            onConfirmClear={bufferState.confirmClear}
-            onCancelClear={bufferState.cancelClear}
-            onTogglePause={bufferState.togglePause}
-            onStartEditing={handleStartEditing}
-            onFinishEditing={handleFinishEditing}
-          />
+          {recognitionMode === 'fingerspelling' ? (
+            <>
+              <LiveAlphabetCard
+                result={alphabetResult}
+                isReady={isClassifierReady}
+                error={classifierError}
+                isCameraActive={isStreaming}
+                dwellProgress={bufferState.decoderSnapshot.dwellProgress}
+                isRepeatGuarded={bufferState.decoderSnapshot.isRepeatGuarded}
+                isPaused={bufferState.isPaused}
+                fps={currentFps}
+              />
 
-          <DecoderControls
-            presetId={bufferState.presetId}
-            onPresetChange={bufferState.setPresetId}
-            soundEnabled={bufferState.soundEnabled}
-            onToggleSound={bufferState.toggleSound}
-          />
+              <FingerspellingBuffer
+                bufferText={bufferState.bufferText}
+                ghostLabel={bufferState.decoderSnapshot.ghostLabel}
+                isPaused={bufferState.isPaused}
+                isEditing={bufferState.isEditing}
+                isClearConfirmOpen={bufferState.isClearConfirmOpen}
+                justCommittedPulse={bufferState.justCommittedPulse}
+                isClassifierReady={isClassifierReady}
+                onBufferTextChange={bufferState.setBufferText}
+                onInsertSpace={bufferState.handleInsertSpace}
+                onBackspace={bufferState.handleBackspace}
+                onRequestClear={bufferState.requestClear}
+                onConfirmClear={bufferState.confirmClear}
+                onCancelClear={bufferState.cancelClear}
+                onTogglePause={bufferState.togglePause}
+                onStartEditing={handleStartEditing}
+                onFinishEditing={handleFinishEditing}
+              />
 
-          <SensitivitySlider
-            value={threshold}
-            onChange={handleThresholdChange}
-            disabled={!isClassifierReady}
-          />
+              <DecoderControls
+                presetId={bufferState.presetId}
+                onPresetChange={bufferState.setPresetId}
+                soundEnabled={bufferState.soundEnabled}
+                onToggleSound={bufferState.toggleSound}
+              />
+
+              <SensitivitySlider
+                value={threshold}
+                onChange={handleThresholdChange}
+                disabled={!isClassifierReady}
+              />
+            </>
+          ) : (
+            <>
+              <PushToSignButton
+                status={pushToSign.status}
+                frameCount={pushToSign.frameCount}
+                disabled={!isStreaming || !vocabReady}
+                onStartRecording={pushToSign.startRecording}
+                onStopAndClassify={pushToSign.stopAndClassify}
+                onCancelRecording={pushToSign.cancelRecording}
+              />
+
+              <VocabularyCard
+                result={activeVocabResult}
+                isCameraActive={isStreaming}
+                isVocabReady={vocabReady}
+                error={vocabError}
+                recentGlosses={recentGlosses}
+                onClearGlosses={handleClearRecentGlosses}
+              />
+
+              <SensitivitySlider
+                id="vocab-sensitivity-slider"
+                label="Vocab Sensitivity:"
+                min={MIN_VOCAB_CONFIDENCE_THRESHOLD}
+                max={MAX_VOCAB_CONFIDENCE_THRESHOLD}
+                defaultValue={DEFAULT_VOCAB_CONFIDENCE_THRESHOLD}
+                value={vocabThreshold}
+                onChange={handleVocabThresholdChange}
+                disabled={!vocabReady}
+              />
+            </>
+          )}
 
           {/* Collapsible Technical Inspector */}
           <div

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ClassificationResult,
+  VocabClassificationResult,
   WorkerInMessage,
   WorkerOutMessage,
 } from '../types/inference';
@@ -14,12 +15,33 @@ export interface UseAlphabetClassifierOptions {
   handAnchors?: Float32Array;
   threshold?: number;
   enabled?: boolean;
+  pauseAlphabetInference?: boolean;
+}
+
+export interface ClassifyClipPayload {
+  trajectory: Float32Array;
+  recordedFrames: number;
+  validHandFrames: number;
+  confidenceThreshold?: number;
+  entropyThreshold?: number;
+}
+
+export interface VocabStateSnapshot {
+  vocabReady: boolean;
+  vocabError: string | null;
+  vocabResult: VocabClassificationResult | null;
 }
 
 export interface UseAlphabetClassifierReturn {
   isReady: boolean;
   error: string | null;
   result: ClassificationResult;
+  vocabReady: boolean;
+  vocabError: string | null;
+  vocabResult: VocabClassificationResult | null;
+  initVocab: (vocabModelUrl?: string, vocabClassesUrl?: string) => void;
+  classifyClip: (payload: ClassifyClipPayload) => boolean;
+  clearVocabResult: () => void;
 }
 
 export const INITIAL_IDLE_RESULT: ClassificationResult = {
@@ -49,8 +71,14 @@ export class AlphabetClassifierController {
     error: string | null;
     result: ClassificationResult;
   }) => void;
+  private onVocabStateChange?: (state: VocabStateSnapshot) => void;
   private currentResult: ClassificationResult = { ...INITIAL_IDLE_RESULT };
   private currentError: string | null = null;
+  private vocabReady = false;
+  private vocabError: string | null = null;
+  private vocabResult: VocabClassificationResult | null = null;
+  private vocabInitPending = false;
+  private isVocabBusy = false;
 
   constructor(
     options: UseAlphabetClassifierOptions = {},
@@ -59,7 +87,8 @@ export class AlphabetClassifierController {
       isReady: boolean;
       error: string | null;
       result: ClassificationResult;
-    }) => void
+    }) => void,
+    onVocabStateChange?: (state: VocabStateSnapshot) => void
   ) {
     this.currentThreshold = options.threshold ?? DEFAULT_SENSITIVITY_THRESHOLD;
     this.modelUrl = options.modelUrl ?? '/models/alphabet_mlp.onnx';
@@ -67,6 +96,7 @@ export class AlphabetClassifierController {
     this.dynamicModelUrl = options.dynamicModelUrl;
     this.dynamicClassesUrl = options.dynamicClassesUrl;
     this.onStateChange = onStateChange;
+    this.onVocabStateChange = onVocabStateChange;
 
     if (options.enabled !== false && workerFactory) {
       this.initWorker(workerFactory);
@@ -116,10 +146,27 @@ export class AlphabetClassifierController {
       this.currentError = null; // WR-01 Fix: clear transient error on successful result
       this.currentResult = msg.result;
       this.notify();
+    } else if (msg.type === 'VOCAB_READY') {
+      this.vocabInitPending = false;
+      this.vocabReady = true;
+      this.vocabError = null;
+      this.notifyVocab();
+    } else if (msg.type === 'VOCAB_RESULT') {
+      this.isVocabBusy = false;
+      this.vocabError = null;
+      this.vocabResult = msg.result;
+      this.notifyVocab();
     } else if (msg.type === 'ERROR') {
       this.isBusy = false;
-      this.currentError = msg.error;
-      this.notify();
+      if (this.vocabInitPending || this.isVocabBusy) {
+        this.vocabInitPending = false;
+        this.isVocabBusy = false;
+        this.vocabError = msg.error;
+        this.notifyVocab();
+      } else {
+        this.currentError = msg.error;
+        this.notify();
+      }
     }
   }
 
@@ -153,7 +200,56 @@ export class AlphabetClassifierController {
     this.isReady = false;
     this.currentError = null;
     this.currentResult = { ...INITIAL_IDLE_RESULT };
+    this.vocabReady = false;
+    this.vocabError = null;
+    this.vocabResult = null;
+    this.vocabInitPending = false;
+    this.isVocabBusy = false;
     this.notify();
+    this.notifyVocab();
+  }
+
+  public initVocab(
+    vocabModelUrl = '/models/wlasl100_classifier.onnx',
+    vocabClassesUrl = '/models/wlasl100_classes.json'
+  ) {
+    if (!this.worker || !this.isReady || this.vocabReady || this.vocabInitPending) {
+      return;
+    }
+    this.vocabInitPending = true;
+    this.vocabError = null;
+    this.worker.postMessage({
+      type: 'INIT_VOCAB',
+      vocabModelUrl,
+      vocabClassesUrl,
+    } satisfies WorkerInMessage);
+  }
+
+  public classifyClip(payload: ClassifyClipPayload): boolean {
+    if (!this.worker || !this.isReady || !this.vocabReady || this.isVocabBusy) {
+      return false;
+    }
+    this.isVocabBusy = true;
+    this.vocabError = null;
+    this.worker.postMessage({
+      type: 'CLASSIFY_CLIP',
+      trajectory: payload.trajectory,
+      recordedFrames: payload.recordedFrames,
+      validHandFrames: payload.validHandFrames,
+      ...(payload.confidenceThreshold !== undefined
+        ? { confidenceThreshold: payload.confidenceThreshold }
+        : {}),
+      ...(payload.entropyThreshold !== undefined
+        ? { entropyThreshold: payload.entropyThreshold }
+        : {}),
+    } satisfies WorkerInMessage);
+    return true;
+  }
+
+  public clearVocabResult() {
+    this.vocabResult = null;
+    this.vocabError = null;
+    this.notifyVocab();
   }
 
   /**
@@ -203,6 +299,9 @@ export class AlphabetClassifierController {
     }
     this.isBusy = false;
     this.isReady = false;
+    this.vocabReady = false;
+    this.vocabInitPending = false;
+    this.isVocabBusy = false;
   }
 
   public getIsBusy(): boolean {
@@ -221,12 +320,34 @@ export class AlphabetClassifierController {
     return this.currentError;
   }
 
+  public getVocabReady(): boolean {
+    return this.vocabReady;
+  }
+
+  public getVocabError(): string | null {
+    return this.vocabError;
+  }
+
+  public getVocabResult(): VocabClassificationResult | null {
+    return this.vocabResult;
+  }
+
   private notify() {
     if (this.onStateChange) {
       this.onStateChange({
         isReady: this.isReady,
         error: this.currentError,
         result: this.currentResult,
+      });
+    }
+  }
+
+  private notifyVocab() {
+    if (this.onVocabStateChange) {
+      this.onVocabStateChange({
+        vocabReady: this.vocabReady,
+        vocabError: this.vocabError,
+        vocabResult: this.vocabResult,
       });
     }
   }
@@ -249,6 +370,7 @@ export function useAlphabetClassifier(
     handAnchors,
     threshold = DEFAULT_SENSITIVITY_THRESHOLD,
     enabled = true,
+    pauseAlphabetInference = false,
   } = options;
 
   const [state, setState] = useState<{
@@ -261,6 +383,12 @@ export function useAlphabetClassifier(
     result: { ...INITIAL_IDLE_RESULT },
   });
 
+  const [vocabState, setVocabState] = useState<VocabStateSnapshot>({
+    vocabReady: false,
+    vocabError: null,
+    vocabResult: null,
+  });
+
   const controllerRef = useRef<AlphabetClassifierController | null>(null);
 
   useEffect(() => {
@@ -269,6 +397,11 @@ export function useAlphabetClassifier(
         isReady: false,
         error: null,
         result: { ...INITIAL_IDLE_RESULT },
+      });
+      setVocabState({
+        vocabReady: false,
+        vocabError: null,
+        vocabResult: null,
       });
       return;
     }
@@ -286,7 +419,8 @@ export function useAlphabetClassifier(
         new Worker(new URL('../workers/inference.worker.ts', import.meta.url), {
           type: 'module',
         }),
-      (newState) => setState({ ...newState })
+      (newState) => setState({ ...newState }),
+      (newVocabState) => setVocabState({ ...newVocabState })
     );
 
     controllerRef.current = controller;
@@ -299,6 +433,11 @@ export function useAlphabetClassifier(
         error: null,
         result: { ...INITIAL_IDLE_RESULT },
       });
+      setVocabState({
+        vocabReady: false,
+        vocabError: null,
+        vocabResult: null,
+      });
     };
   }, [enabled, modelUrl, classesUrl, dynamicModelUrl, dynamicClassesUrl]);
 
@@ -307,13 +446,38 @@ export function useAlphabetClassifier(
   }, [threshold]);
 
   useEffect(() => {
-    if (!enabled || !controllerRef.current) return;
+    if (!enabled || pauseAlphabetInference || !controllerRef.current) return;
     controllerRef.current.processFrame(normalizedTensor, handAnchors);
-  }, [normalizedTensor, handAnchors, enabled]);
+  }, [normalizedTensor, handAnchors, enabled, pauseAlphabetInference]);
+
+  const initVocab = useCallback(
+    (
+      vocabModelUrl = '/models/wlasl100_classifier.onnx',
+      vocabClassesUrl = '/models/wlasl100_classes.json'
+    ) => {
+      controllerRef.current?.initVocab(vocabModelUrl, vocabClassesUrl);
+    },
+    []
+  );
+
+  const classifyClip = useCallback((payload: ClassifyClipPayload): boolean => {
+    if (!controllerRef.current) return false;
+    return controllerRef.current.classifyClip(payload);
+  }, []);
+
+  const clearVocabResult = useCallback(() => {
+    controllerRef.current?.clearVocabResult();
+  }, []);
 
   return {
     isReady: state.isReady,
     error: state.error,
     result: state.result,
+    vocabReady: vocabState.vocabReady,
+    vocabError: vocabState.vocabError,
+    vocabResult: vocabState.vocabResult,
+    initVocab,
+    classifyClip,
+    clearVocabResult,
   };
 }

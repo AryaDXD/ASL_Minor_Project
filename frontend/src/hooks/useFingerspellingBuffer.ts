@@ -22,6 +22,7 @@ export interface UseFingerspellingBufferOptions {
   handAnchors?: Float32Array;
   isCameraActive: boolean;
   isClassifierReady: boolean;
+  isKeyboardEnabled?: boolean;
 }
 
 export interface UseFingerspellingBufferReturn {
@@ -66,7 +67,13 @@ export function shouldProcessResultUpdate(
 export function useFingerspellingBuffer(
   options: UseFingerspellingBufferOptions
 ): UseFingerspellingBufferReturn {
-  const { result, handAnchors, isCameraActive, isClassifierReady } = options;
+  const {
+    result,
+    handAnchors,
+    isCameraActive,
+    isClassifierReady,
+    isKeyboardEnabled = true,
+  } = options;
 
   const [bufferText, setBufferTextState] = useState<string>('');
   const [presetId, setPresetIdState] = useState<SpeedPresetId>('balanced');
@@ -247,7 +254,7 @@ export function useFingerspellingBuffer(
 
   // Register focus-guarded global window keyboard shortcuts (BUF-03, T-03-03)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isKeyboardEnabled) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const activeEl =
@@ -307,6 +314,7 @@ export function useFingerspellingBuffer(
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [
+    isKeyboardEnabled,
     handleInsertSpace,
     handleBackspace,
     requestClear,
