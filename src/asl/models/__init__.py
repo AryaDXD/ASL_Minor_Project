@@ -10,6 +10,14 @@ from .dynamic_jz import (
     DYNAMIC_SEQUENCE_LENGTH,
     DynamicJZGRU,
 )
+from .wlasl_classifier import (
+    DEFAULT_WLASL_DROPOUT,
+    DEFAULT_WLASL_HIDDEN_DIM,
+    WLASL_INPUT_DIM,
+    WLASL_NUM_CLASSES,
+    WLASL_SEQUENCE_LENGTH,
+    WlaslBiGRU,
+)
 
 __all__ = [
     "AlphabetMLP",
@@ -22,4 +30,10 @@ __all__ = [
     "DEFAULT_DYNAMIC_HIDDEN_DIM",
     "DEFAULT_DYNAMIC_DROPOUT",
     "DYNAMIC_CLASSES",
+    "WlaslBiGRU",
+    "WLASL_SEQUENCE_LENGTH",
+    "WLASL_INPUT_DIM",
+    "WLASL_NUM_CLASSES",
+    "DEFAULT_WLASL_HIDDEN_DIM",
+    "DEFAULT_WLASL_DROPOUT",
 ]
