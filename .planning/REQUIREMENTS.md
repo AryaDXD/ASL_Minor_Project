@@ -30,15 +30,15 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Stateful Sequence Decoding & Word Construction
 
-- [ ] **BUF-01**: Stateful sequence decoder uses temporal majority voting (minimum consecutive stable frames) and refractory cooldown to emit exactly one character per deliberate pose
-- [ ] **BUF-02**: User can view a real-time candidate letter preview before the character is committed to the text buffer
-- [ ] **BUF-03**: User can edit the accumulated fingerspelling buffer via interactive SPACE, BACKSPACE/DELETE, CLEAR, and PAUSE controls (both UI buttons and keyboard shortcuts)
+- [x] **BUF-01**: Stateful sequence decoder uses temporal majority voting (minimum consecutive stable frames) and refractory cooldown to emit exactly one character per deliberate pose
+- [x] **BUF-02**: User can view a real-time candidate letter preview before the character is committed to the text buffer
+- [x] **BUF-03**: User can edit the accumulated fingerspelling buffer via interactive SPACE, BACKSPACE/DELETE, CLEAR, and PAUSE controls (both UI buttons and keyboard shortcuts)
 
 ### Isolated Vocabulary Recognition
 
-- [ ] **SGN-01**: System classifies isolated ASL vocabulary signs from bounded temporal landmark clips across the WLASL100 core vocabulary subset
-- [ ] **SGN-02**: User can explicitly trigger sign recording boundaries using a Push-to-Sign control (spacebar hold or UI button) with visual recording state feedback
-- [ ] **SGN-03**: System explicitly rejects out-of-vocabulary or low-confidence gestures with an Unknown/Other status rather than forcing a false positive match
+- [x] **SGN-01**: System classifies isolated ASL vocabulary signs from bounded temporal landmark clips across the WLASL100 core vocabulary subset
+- [x] **SGN-02**: User can explicitly trigger sign recording boundaries using a Push-to-Sign control (spacebar hold or UI button) with visual recording state feedback
+- [x] **SGN-03**: System explicitly rejects out-of-vocabulary or low-confidence gestures with an Unknown/Other status rather than forcing a false positive match
 
 ### Intermediate Representation & LLM Interpretation
 
@@ -116,12 +116,12 @@ Which phases cover which requirements. Populated during roadmap creation.
 | ALP-01 | Phase 2 | Complete |
 | ALP-02 | Phase 3 | Complete |
 | ALP-03 | Phase 2 | Complete |
-| BUF-01 | Phase 3 | Gaps Found |
-| BUF-02 | Phase 3 | Gaps Found |
-| BUF-03 | Phase 3 | Gaps Found |
-| SGN-01 | Phase 4 | Pending |
-| SGN-02 | Phase 4 | Pending |
-| SGN-03 | Phase 4 | Pending |
+| BUF-01 | Phase 3 | Complete |
+| BUF-02 | Phase 3 | Complete |
+| BUF-03 | Phase 3 | Complete |
+| SGN-01 | Phase 4 | Complete |
+| SGN-02 | Phase 4 | Complete |
+| SGN-03 | Phase 4 | Complete |
 | INT-01 | Phase 5 | Pending |
 | INT-02 | Phase 5 | Pending |
 | LLM-01 | Phase 5 | Pending |
