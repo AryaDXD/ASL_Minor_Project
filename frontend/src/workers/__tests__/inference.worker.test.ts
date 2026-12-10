@@ -549,4 +549,187 @@ describe('inference.worker lifecycle and protocol', () => {
       });
     });
   });
+
+  describe('Isolated Vocabulary WLASL100 lifecycle (INIT_VOCAB & CLASSIFY_CLIP)', () => {
+    const vocabClasses = ['book', 'drink', 'computer', 'before', 'chair'];
+
+    it('lazily initializes vocabSession on INIT_VOCAB and emits VOCAB_READY', async () => {
+      const mockVocabSession = {
+        inputNames: ['input'],
+        outputNames: ['output'],
+        run: vi.fn(),
+      } as unknown as ort.InferenceSession;
+
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue(vocabClasses),
+      } as unknown as Response);
+      mockCreateSession.mockResolvedValueOnce(mockVocabSession);
+
+      await handleWorkerMessage(
+        {
+          type: 'INIT_VOCAB',
+          vocabModelUrl: '/models/wlasl100_bigru.onnx',
+        },
+        mockPostMessage
+      );
+
+      expect(globalThis.fetch).toHaveBeenCalledWith('/models/wlasl100_classes.json');
+      expect(mockCreateSession).toHaveBeenCalledWith('/models/wlasl100_bigru.onnx', {
+        executionProviders: ['wasm'],
+      });
+      expect(mockPostMessage).toHaveBeenCalledWith({ type: 'VOCAB_READY' });
+
+      const state = getWorkerState();
+      expect(state.hasVocabSession).toBe(true);
+      expect(state.vocabClasses).toEqual(vocabClasses);
+      expect(state.hasSession).toBe(false);
+    });
+
+    it('classifies a valid 32*140=4480 trajectory into an accepted VOCAB_RESULT', async () => {
+      const mockVocabRun = vi.fn().mockResolvedValue({
+        output: {
+          data: new Float32Array([6.0, 0.5, 0.2, 0.1, 0.0]), // 'book' >> others
+        },
+      });
+      setSessionForTesting(
+        null,
+        [],
+        null,
+        [],
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockVocabRun,
+        } as unknown as ort.InferenceSession,
+        vocabClasses
+      );
+
+      const trajectory = new Float32Array(32 * 140).fill(0.1);
+      await handleWorkerMessage(
+        {
+          type: 'CLASSIFY_CLIP',
+          trajectory,
+          recordedFrames: 28,
+          validHandFrames: 26,
+        },
+        mockPostMessage
+      );
+
+      expect(mockVocabRun).toHaveBeenCalledTimes(1);
+      const vocabInput = mockVocabRun.mock.calls[0][0].input as ort.Tensor;
+      expect(vocabInput.dims).toEqual([1, 32, 140]);
+
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'VOCAB_RESULT',
+        result: expect.objectContaining({
+          predictedGloss: 'book',
+          isUnknown: false,
+          rejectionReason: null,
+          humanReason: null,
+          confidence: expect.any(Number),
+          normalizedEntropy: expect.any(Number),
+        }),
+      });
+    });
+
+    it('returns Unknown / Other VOCAB_RESULT when OOD gating rejects ambiguous/low-confidence logits', async () => {
+      const mockVocabRun = vi.fn().mockResolvedValue({
+        output: {
+          // Near-uniform logits -> low confidence & high entropy
+          data: new Float32Array([1.0, 0.95, 0.9, 0.85, 0.8]),
+        },
+      });
+      setSessionForTesting(
+        null,
+        [],
+        null,
+        [],
+        {
+          inputNames: ['input'],
+          outputNames: ['output'],
+          run: mockVocabRun,
+        } as unknown as ort.InferenceSession,
+        vocabClasses
+      );
+
+      const trajectory = new Float32Array(32 * 140).fill(0.2);
+      await handleWorkerMessage(
+        {
+          type: 'CLASSIFY_CLIP',
+          trajectory,
+          recordedFrames: 24,
+          validHandFrames: 24,
+        },
+        mockPostMessage
+      );
+
+      expect(mockVocabRun).toHaveBeenCalledTimes(1);
+      expect(mockPostMessage).toHaveBeenLastCalledWith({
+        type: 'VOCAB_RESULT',
+        result: expect.objectContaining({
+          predictedGloss: null,
+          isUnknown: true,
+          rejectionReason: 'low_confidence',
+          humanReason: expect.stringContaining('Confidence below threshold'),
+        }),
+      });
+    });
+
+    it.each([
+      { name: 'wrong length (1000)', trajectory: new Float32Array(1000) },
+      {
+        name: 'NaN element',
+        trajectory: (() => {
+          const arr = new Float32Array(4480);
+          arr[123] = Number.NaN;
+          return arr;
+        })(),
+      },
+      {
+        name: 'Infinity element',
+        trajectory: (() => {
+          const arr = new Float32Array(4480);
+          arr[4479] = Number.POSITIVE_INFINITY;
+          return arr;
+        })(),
+      },
+    ])(
+      'rejects malformed or non-finite CLASSIFY_CLIP trajectory ($name) with ERROR without calling vocabSession.run (T-04-04)',
+      async ({ trajectory }) => {
+        const mockVocabRun = vi.fn();
+        setSessionForTesting(
+          null,
+          [],
+          null,
+          [],
+          {
+            inputNames: ['input'],
+            outputNames: ['output'],
+            run: mockVocabRun,
+          } as unknown as ort.InferenceSession,
+          vocabClasses
+        );
+
+        await handleWorkerMessage(
+          {
+            type: 'CLASSIFY_CLIP',
+            trajectory,
+            recordedFrames: 24,
+            validHandFrames: 24,
+          },
+          mockPostMessage
+        );
+
+        expect(mockPostMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'ERROR',
+            error: expect.stringContaining('Invalid trajectory input'),
+          })
+        );
+        expect(mockVocabRun).not.toHaveBeenCalled();
+      }
+    );
+  });
 });

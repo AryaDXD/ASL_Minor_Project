@@ -4,7 +4,13 @@ import type {
   WorkerOutMessage,
   RunnerUpCandidate,
 } from '../types/inference';
-import { DEFAULT_SENSITIVITY_THRESHOLD } from '../types/inference';
+import {
+  DEFAULT_SENSITIVITY_THRESHOLD,
+  DEFAULT_VOCAB_CONFIDENCE_THRESHOLD,
+  DEFAULT_VOCAB_ENTROPY_THRESHOLD,
+  WLASL_SEQUENCE_LENGTH,
+} from '../types/inference';
+import { evaluateVocabPrediction } from '../features/vocabGating';
 import {
   TrajectoryRingBuffer,
   TRAJECTORY_WINDOW_SIZE,
@@ -20,6 +26,8 @@ let session: ort.InferenceSession | null = null;
 let classes: string[] = [];
 let dynamicSession: ort.InferenceSession | null = null;
 let dynamicClasses: string[] = [];
+let vocabSession: ort.InferenceSession | null = null;
+let vocabClasses: string[] = [];
 let currentThreshold: number = DEFAULT_SENSITIVITY_THRESHOLD;
 const trajectoryBuffer = new TrajectoryRingBuffer(TRAJECTORY_WINDOW_SIZE, 400);
 
@@ -105,6 +113,8 @@ export function getWorkerState() {
     classes: [...classes],
     hasDynamicSession: dynamicSession !== null,
     dynamicClasses: [...dynamicClasses],
+    hasVocabSession: vocabSession !== null,
+    vocabClasses: [...vocabClasses],
     trajectoryActiveCount: trajectoryBuffer.getActiveCount(),
     currentThreshold,
   };
@@ -115,6 +125,8 @@ export function resetWorkerState() {
   classes = [];
   dynamicSession = null;
   dynamicClasses = [];
+  vocabSession = null;
+  vocabClasses = [];
   trajectoryBuffer.flush();
   currentThreshold = DEFAULT_SENSITIVITY_THRESHOLD;
 }
@@ -123,12 +135,16 @@ export function setSessionForTesting(
   mockSession: ort.InferenceSession | null,
   mockClasses: string[] = [],
   mockDynamicSession: ort.InferenceSession | null = null,
-  mockDynamicClasses: string[] = []
+  mockDynamicClasses: string[] = [],
+  mockVocabSession: ort.InferenceSession | null = null,
+  mockVocabClasses: string[] = []
 ) {
   session = mockSession;
   classes = mockClasses;
   dynamicSession = mockDynamicSession;
   dynamicClasses = mockDynamicClasses;
+  vocabSession = mockVocabSession;
+  vocabClasses = mockVocabClasses;
 }
 
 function validateHandAnchors(handAnchors: Float32Array): string | null {
@@ -206,6 +222,104 @@ export async function handleWorkerMessage(
 
   if (data.type === 'RESET_TRAJECTORY') {
     trajectoryBuffer.flush();
+    return;
+  }
+
+  if (data.type === 'INIT_VOCAB') {
+    try {
+      const vocabClassesUrl = data.vocabClassesUrl ?? '/models/wlasl100_classes.json';
+      const res = await fetch(vocabClassesUrl);
+      if (!res.ok) {
+        throw new Error(
+          `Failed to load vocab classes from ${vocabClassesUrl}: HTTP ${res.status}`
+        );
+      }
+      const nextVocabClasses: string[] = await res.json();
+
+      const nextVocabSession = await ort.InferenceSession.create(data.vocabModelUrl, {
+        executionProviders: ['wasm'],
+      });
+
+      vocabClasses = nextVocabClasses;
+      vocabSession = nextVocabSession;
+
+      postMsg({ type: 'VOCAB_READY' });
+    } catch (err) {
+      postMsg({
+        type: 'ERROR',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  if (data.type === 'CLASSIFY_CLIP') {
+    if (!vocabSession || vocabClasses.length === 0) {
+      postMsg({
+        type: 'ERROR',
+        error: 'Vocabulary session not initialized',
+      });
+      return;
+    }
+
+    const expectedLen = WLASL_SEQUENCE_LENGTH * TRAJECTORY_FEATURE_DIM;
+    const trajectory = data.trajectory;
+    if (!(trajectory instanceof Float32Array) || trajectory.length !== expectedLen) {
+      postMsg({
+        type: 'ERROR',
+        error: `Invalid trajectory input: expected Float32Array of length ${expectedLen}, got ${
+          trajectory instanceof Float32Array ? `length ${trajectory.length}` : typeof trajectory
+        }`,
+      });
+      return;
+    }
+
+    for (let i = 0; i < trajectory.length; i++) {
+      if (!Number.isFinite(trajectory[i])) {
+        postMsg({
+          type: 'ERROR',
+          error: `Invalid trajectory input: non-finite value at index ${i}`,
+        });
+        return;
+      }
+    }
+
+    const start = performance.now();
+    try {
+      const seqTensor = new ort.Tensor('float32', trajectory, [
+        1,
+        WLASL_SEQUENCE_LENGTH,
+        TRAJECTORY_FEATURE_DIM,
+      ]);
+      const inputName = vocabSession.inputNames[0] || 'input';
+      const outputName = vocabSession.outputNames[0] || 'output';
+
+      const outputMap = await vocabSession.run({ [inputName]: seqTensor });
+      const rawLogits = outputMap[outputName].data as Float32Array;
+      const probs = softmax(rawLogits);
+      const latencyMs = Math.round((performance.now() - start) * 10) / 10;
+
+      const result = evaluateVocabPrediction({
+        probs,
+        classes: vocabClasses,
+        recordedFrames: data.recordedFrames,
+        validHandFrames: data.validHandFrames,
+        confidenceThreshold:
+          data.confidenceThreshold ?? DEFAULT_VOCAB_CONFIDENCE_THRESHOLD,
+        entropyThreshold: data.entropyThreshold ?? DEFAULT_VOCAB_ENTROPY_THRESHOLD,
+        latencyMs,
+      });
+
+      postMsg({
+        type: 'VOCAB_RESULT',
+        result,
+      });
+    } catch (err) {
+      postMsg({
+        type: 'ERROR',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
 
