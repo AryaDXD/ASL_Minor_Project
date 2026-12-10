@@ -5,6 +5,25 @@ export interface RunnerUpCandidate {
 
 export type PredictionSource = 'static' | 'dynamic';
 
+export type RecognitionMode = 'fingerspelling' | 'vocabulary';
+
+export type VocabRejectionReason =
+  | 'clip_too_short'
+  | 'insufficient_hands'
+  | 'low_confidence'
+  | 'high_ambiguity';
+
+export interface VocabClassificationResult {
+  predictedGloss: string | null;
+  confidence: number;
+  normalizedEntropy: number;
+  runnerUps: RunnerUpCandidate[];
+  isUnknown: boolean;
+  rejectionReason: VocabRejectionReason | null;
+  humanReason: string | null;
+  latencyMs: number;
+}
+
 export interface ClassificationResult {
   predictedLabel: string | null;
   confidence: number;
@@ -34,6 +53,19 @@ export type WorkerInMessage =
     }
   | {
       type: 'RESET_TRAJECTORY';
+    }
+  | {
+      type: 'INIT_VOCAB';
+      vocabModelUrl: string;
+      vocabClassesUrl?: string;
+    }
+  | {
+      type: 'CLASSIFY_CLIP';
+      trajectory: Float32Array;
+      recordedFrames: number;
+      validHandFrames: number;
+      confidenceThreshold?: number;
+      entropyThreshold?: number;
     };
 
 export type WorkerOutMessage =
@@ -45,6 +77,13 @@ export type WorkerOutMessage =
       result: ClassificationResult;
     }
   | {
+      type: 'VOCAB_READY';
+    }
+  | {
+      type: 'VOCAB_RESULT';
+      result: VocabClassificationResult;
+    }
+  | {
       type: 'ERROR';
       error: string;
     };
@@ -53,6 +92,14 @@ export const DEFAULT_SENSITIVITY_THRESHOLD = 0.70;
 export const MIN_SENSITIVITY_THRESHOLD = 0.50;
 export const MAX_SENSITIVITY_THRESHOLD = 0.90;
 export const THRESHOLD_STEP = 0.05;
+
+export const MIN_CLIP_FRAMES = 6;
+export const MAX_CLIP_FRAMES = 120;
+export const WLASL_SEQUENCE_LENGTH = 32;
+export const DEFAULT_VOCAB_CONFIDENCE_THRESHOLD = 0.55;
+export const MIN_VOCAB_CONFIDENCE_THRESHOLD = 0.35;
+export const MAX_VOCAB_CONFIDENCE_THRESHOLD = 0.85;
+export const DEFAULT_VOCAB_ENTROPY_THRESHOLD = 0.55;
 
 export type SpeedPresetId = 'fast' | 'balanced' | 'deliberate';
 
