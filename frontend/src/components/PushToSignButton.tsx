@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Hand, Loader2 } from 'lucide-react';
 import { MAX_CLIP_FRAMES } from '../types/inference';
 import type { PushToSignStatus } from '../hooks/usePushToSign';
@@ -26,6 +26,7 @@ export const PushToSignButton: React.FC<PushToSignButtonProps> = ({
 }) => {
   const isRecording = status === 'recording';
   const isEvaluating = status === 'evaluating';
+  const pointerHeldRef = useRef(false);
   const clampedFrames = Math.min(MAX_CLIP_FRAMES, Math.max(0, frameCount));
   const durationSeconds = (clampedFrames / ASSUMED_FPS).toFixed(1);
   const progressPct = Math.min(
@@ -64,21 +65,31 @@ export const PushToSignButton: React.FC<PushToSignButtonProps> = ({
         onPointerDown={(e) => {
           if (disabled || isEvaluating) return;
           if (e.button !== 0 && e.pointerType === 'mouse') return;
+          pointerHeldRef.current = true;
           onStartRecording();
         }}
         onPointerUp={() => {
-          if (isRecording) {
-            onStopAndClassify();
+          if (pointerHeldRef.current) {
+            pointerHeldRef.current = false;
+            if (isRecording) {
+              onStopAndClassify();
+            }
           }
         }}
         onPointerCancel={() => {
-          if (isRecording) {
-            onCancelRecording();
+          if (pointerHeldRef.current) {
+            pointerHeldRef.current = false;
+            if (isRecording) {
+              onCancelRecording();
+            }
           }
         }}
         onPointerLeave={() => {
-          if (isRecording) {
-            onCancelRecording();
+          if (pointerHeldRef.current) {
+            pointerHeldRef.current = false;
+            if (isRecording) {
+              onCancelRecording();
+            }
           }
         }}
         className={`w-full min-h-12 px-4 py-2 rounded-lg border text-sm font-semibold flex items-center justify-center gap-2 transition select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${buttonTheme}`}

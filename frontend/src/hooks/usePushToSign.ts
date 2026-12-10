@@ -29,7 +29,7 @@ export interface UsePushToSignReturn {
   resetLocalResult: () => void;
 }
 
-const FOCUS_GUARDED_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON']);
+const FOCUS_GUARDED_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const ZERO_ANCHORS = new Float32Array(8);
 
 function createLocalRejectionResult(
