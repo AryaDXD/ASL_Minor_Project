@@ -1,5 +1,6 @@
 """Unit tests for WlaslBiGRU model, tracer slice, and WLASL100 dataset preparation."""
 
+from pathlib import Path
 import numpy as np
 import torch
 
@@ -11,6 +12,11 @@ from asl.models import (
     WLASL_NUM_CLASSES,
     WLASL_SEQUENCE_LENGTH,
     WlaslBiGRU,
+)
+from scripts.prepare_wlasl_data import (
+    WLASL100_DEFAULT_GLOSSES,
+    generate_synthetic_wlasl_dataset,
+    prepare_wlasl_dataset,
 )
 
 
@@ -80,3 +86,83 @@ def test_tracer_resampler_to_wlasl_bigru_end_to_end():
     loss = torch.nn.CrossEntropyLoss()(logits, y)
     loss.backward()
     assert torch.isfinite(loss)
+
+
+def test_wlasl100_default_glosses_list():
+    assert len(WLASL100_DEFAULT_GLOSSES) == 100
+    assert len(set(WLASL100_DEFAULT_GLOSSES)) == 100
+    assert all(isinstance(g, str) and g == g.lower() and len(g) > 0 for g in WLASL100_DEFAULT_GLOSSES)
+
+
+def test_generate_synthetic_wlasl_dataset_shapes_and_signer_isolation(tmp_path: Path):
+    out_dir = tmp_path / "wlasl100"
+    counts = generate_synthetic_wlasl_dataset(
+        output_dir=out_dir,
+        num_signers=6,
+        clips_per_class_per_signer=1,
+        ood_clips=12,
+        seed=42,
+    )
+    assert counts["train"] > 0
+    assert counts["val"] > 0
+    assert counts["test"] > 0
+    assert counts["ood_val"] == 12
+
+    signer_sets = {}
+    for split in ("train", "val", "test"):
+        with np.load(out_dir / f"{split}.npz", allow_pickle=False) as d:
+            assert d["features"].dtype == np.float32
+            assert d["features"].ndim == 3
+            assert d["features"].shape[1:] == (WLASL_SEQUENCE_LENGTH, WLASL_INPUT_DIM)
+            assert np.all(np.isfinite(d["features"]))
+            assert d["labels"].dtype == np.int64
+            assert len(d["classes"]) == WLASL_NUM_CLASSES
+            assert list(d["classes"]) == list(WLASL100_DEFAULT_GLOSSES)
+            signer_sets[split] = set(str(s) for s in d["signer_ids"])
+
+    assert signer_sets["train"].isdisjoint(signer_sets["val"])
+    assert signer_sets["train"].isdisjoint(signer_sets["test"])
+    assert signer_sets["val"].isdisjoint(signer_sets["test"])
+
+    with np.load(out_dir / "ood_val.npz", allow_pickle=False) as ood:
+        assert ood["features"].shape == (12, WLASL_SEQUENCE_LENGTH, WLASL_INPUT_DIM)
+        assert np.all(np.isfinite(ood["features"]))
+
+
+def test_prepare_wlasl_dataset_real_npz_signer_isolation(tmp_path: Path):
+    raw_dir = tmp_path / "raw"
+    out_dir = tmp_path / "prepared"
+    rng = np.random.RandomState(7)
+
+    glosses = ["book", "drink", "chair"]
+    signers = ["s0", "s1", "s2", "s3", "s4"]
+    for s_idx, signer in enumerate(signers):
+        for g in glosses:
+            clip_dir = raw_dir / g
+            clip_dir.mkdir(parents=True, exist_ok=True)
+            n_frames = 15 + s_idx * 3
+            f = rng.uniform(-0.4, 0.4, size=(n_frames, 128)).astype(np.float32)
+            f[:, 63] = 0.0
+            f[:, 127] = 1.0
+            a = rng.uniform(0.2, 0.8, size=(n_frames, 8)).astype(np.float32)
+            np.savez_compressed(
+                clip_dir / f"{signer}_{g}.npz",
+                frames_128=f,
+                anchors_8=a,
+                gloss=np.asarray(g),
+                signer_id=np.asarray(signer),
+            )
+
+    counts = prepare_wlasl_dataset(raw_dir=raw_dir, output_dir=out_dir, seed=42)
+    assert counts["train"] > 0 and counts["val"] > 0 and counts["test"] > 0
+
+    signer_sets = {}
+    for split in ("train", "val", "test"):
+        with np.load(out_dir / f"{split}.npz", allow_pickle=False) as d:
+            assert d["features"].shape[1:] == (WLASL_SEQUENCE_LENGTH, WLASL_INPUT_DIM)
+            assert list(d["classes"]) == sorted(glosses)
+            signer_sets[split] = set(str(s) for s in d["signer_ids"])
+
+    assert signer_sets["train"].isdisjoint(signer_sets["val"])
+    assert signer_sets["train"].isdisjoint(signer_sets["test"])
+    assert signer_sets["val"].isdisjoint(signer_sets["test"])
