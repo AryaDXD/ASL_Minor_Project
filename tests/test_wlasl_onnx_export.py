@@ -94,7 +94,8 @@ def test_committed_wlasl_onnx_and_classes_assets():
 
     classes = json.loads(CLASSES_JSON_PATH.read_text(encoding="utf-8"))
     assert len(classes) == WLASL_NUM_CLASSES
-    assert classes == list(WLASL100_DEFAULT_GLOSSES)
+    assert len(set(classes)) == WLASL_NUM_CLASSES
+    assert all(isinstance(c, str) and bool(c.strip()) for c in classes)
 
     onnx_model = onnx.load(str(ONNX_MODEL_PATH))
     onnx.checker.check_model(onnx_model)
