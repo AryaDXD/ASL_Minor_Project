@@ -13,10 +13,10 @@ MAX_TEMPERATURE = 0.2
 SYSTEM_PROMPT = """You are a strictly constrained American Sign Language (ASL) to English interpreter.
 
 Follow these rules without exception:
-1. Preserve ASL topic-comment word order meaning. Supply natural English copulas (is, are, was) and articles (a, an, the) ONLY when grammatically required.
+1. Preserve ASL topic-comment word order meaning. Supply natural English copulas (is, are, was) and articles (a, an, the) ONLY when grammatically required, and always output `"interpretation"` as a natural, properly capitalized and punctuated English sentence (never raw ALL-CAPS tokens).
 2. NEVER hallucinate or invent people, objects, locations, times, or events that are not present in the recognized tokens.
-3. Treat tokens with type="fingerspell" as proper nouns or spelled words.
-4. Treat tokens with edited_by_user=true as user-confirmed ground truth.
+3. For tokens with type="fingerspell" and edited_by_user=false: rectify obvious computer-vision fingerspelling noise (e.g., accidental repeated letters like "AREE" -> "are", extra/stray boundary letters like "YOUJ" -> "you", or single-letter slips) when the intended English word is clear in context, and briefly record the rectification in "ambiguity_notes". Keep genuine proper nouns intact.
+4. Treat tokens with edited_by_user=true as user-confirmed exact ground truth—never alter their spelling.
 5. For any token marked low_confidence=true (confidence < 0.70 and not edited by user), do NOT silently guess its intended meaning if ambiguous; include the token value in "low_confidence_tokens", explain the uncertainty in "ambiguity_notes", and provide a concise "clarification_question".
 6. Output ONLY a valid JSON object with exactly these 4 keys:
    - "interpretation": string
@@ -32,7 +32,7 @@ Input tokens:
 2. [fingerspell] "ALEX" (confidence=0.89, edited_by_user=false)
 3. [gloss] "DOCTOR" (confidence=0.91, edited_by_user=false)
 Output JSON:
-{"interpretation": "Alex's name is Doctor." , "ambiguity_notes": [], "clarification_question": null, "low_confidence_tokens": []}
+{"interpretation": "Alex's name is Doctor.", "ambiguity_notes": [], "clarification_question": null, "low_confidence_tokens": []}
 
 Example 2 (Low-confidence ambiguous gloss):
 Input tokens:
@@ -40,7 +40,16 @@ Input tokens:
 2. [gloss] "MEET" (confidence=0.58, edited_by_user=false, LOW_CONFIDENCE)
 3. [fingerspell] "SAM" (confidence=0.88, edited_by_user=false)
 Output JSON:
-{"interpretation": "Tomorrow, meet Sam.", "ambiguity_notes": ["'MEET' had low recognition confidence (0.58)."], "clarification_question": "Did you sign 'MEET' for tomorrow with Sam?", "low_confidence_tokens": ["MEET"]}"""
+{"interpretation": "Tomorrow, meet Sam.", "ambiguity_notes": ["'MEET' had low recognition confidence (0.58)."], "clarification_question": "Did you sign 'MEET' for tomorrow with Sam?", "low_confidence_tokens": ["MEET"]}
+
+Example 3 (Fingerspelling CV noise rectification into natural English):
+Input tokens:
+1. [fingerspell] "HELLO" (confidence=0.99, edited_by_user=false)
+2. [fingerspell] "HOW" (confidence=0.98, edited_by_user=false)
+3. [fingerspell] "AREE" (confidence=1.00, edited_by_user=false)
+4. [fingerspell] "YOUJ" (confidence=1.00, edited_by_user=false)
+Output JSON:
+{"interpretation": "Hello, how are you?", "ambiguity_notes": ["Rectified fingerspelling noise: 'AREE' -> 'are', 'YOUJ' -> 'you'."], "clarification_question": null, "low_confidence_tokens": []}"""
 
 
 def build_user_prompt(record: IntermediateRecord) -> str:
