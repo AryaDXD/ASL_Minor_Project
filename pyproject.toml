@@ -7,15 +7,8 @@ name = "asl"
 version = "0.1.0"
 description = "ASL Interpreter machine-learning pipeline"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
-    "numpy==2.5.5",
-    "torch==2.15.0",
-    "mediapipe==1.2.3",
-    "opencv-python==5.1.0.95",
-    "onnx==1.23.2",
-    "onnxruntime==1.32.0",
-    "scikit-learn==1.9.1",
     "fastapi>=0.115.0",
     "uvicorn>=0.34.0",
     "httpx>=0.28.0",
@@ -24,6 +17,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ml = [
+    "numpy==2.5.5",
+    "torch==2.15.0",
+    "mediapipe==1.2.3",
+    "opencv-python==5.1.0.95",
+    "onnx==1.23.2",
+    "onnxruntime==1.32.0",
+    "scikit-learn==1.9.1",
+]
 dev = [
     "pytest==9.2.0",
 ]

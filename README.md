@@ -46,7 +46,7 @@ A real-time American Sign Language (ASL) fingerspelling and isolated vocabulary 
 
 ### Prerequisites
 
-- **Python:** `>= 3.11` (evaluated on Python `3.12.16`)
+- **Python:** `>= 3.12` (evaluated on Python `3.12.16`)
 - **Node.js & npm:** Node.js LTS (`v20.x` or `v22.x`)
 - **Browser:** Modern Chromium/Firefox/Edge with WebAssembly support and a webcam (for live signing)
 
@@ -57,7 +57,7 @@ A real-time American Sign Language (ASL) fingerspelling and isolated vocabulary 
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install -e ".[dev]"
+   pip install -e ".[ml,dev]"
    ```
 
 2. **Install frontend dependencies:**
