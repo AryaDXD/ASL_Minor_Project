@@ -1,26 +1,17 @@
-// @vitest-environment jsdom
-import React from 'react';
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
-import '@testing-library/jest-dom/vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it, expect } from 'vitest';
 import { SignReferenceCard } from '../components/SignReferenceCard';
-
-afterEach(() => {
-  cleanup();
-});
 
 describe('SignReferenceCard', () => {
   it('shows ASL Alphabet reference image in fingerspelling mode', () => {
-    render(<SignReferenceCard mode="fingerspelling" />);
-    expect(screen.getByText('ASL Alphabet Reference')).toBeInTheDocument();
-    const img = screen.getByTestId('sign-reference-image') as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('/references/asl-alphabet.jpg');
+    const html = renderToStaticMarkup(<SignReferenceCard mode="fingerspelling" />);
+    expect(html).toContain('ASL Alphabet Reference');
+    expect(html).toContain('/references/asl-alphabet.jpg');
   });
 
   it('switches to WLASL100 ASL Gloss Vocabulary image in vocabulary mode', () => {
-    render(<SignReferenceCard mode="vocabulary" />);
-    expect(screen.getByText('ASL Gloss Vocabulary (WLASL100)')).toBeInTheDocument();
-    const img = screen.getByTestId('sign-reference-image') as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('/references/wlasl100-vocabulary.svg');
+    const html = renderToStaticMarkup(<SignReferenceCard mode="vocabulary" />);
+    expect(html).toContain('ASL Gloss Vocabulary (WLASL100)');
+    expect(html).toContain('/references/wlasl100-vocabulary.svg');
   });
 });

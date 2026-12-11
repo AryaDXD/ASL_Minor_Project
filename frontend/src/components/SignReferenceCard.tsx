@@ -50,11 +50,11 @@ export const SignReferenceCard: React.FC<SignReferenceCardProps> = ({ mode }) =>
           aria-expanded={isOpen}
         >
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+            <BookOpen className="w-4 h-4 text-indigo-300 flex-shrink-0" />
             <span className="text-sm font-semibold text-slate-200">{config.title}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono">
+            <span className="text-xs font-semibold px-2 py-1 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono">
               {config.badge}
             </span>
             {isOpen ? (
@@ -66,12 +66,12 @@ export const SignReferenceCard: React.FC<SignReferenceCardProps> = ({ mode }) =>
         </button>
 
         {isOpen && (
-          <div className="p-3 space-y-2">
+          <div className="p-4 space-y-2">
             <div className="relative group rounded-lg overflow-hidden border border-slate-800 bg-slate-950">
               <img
                 src={config.src}
                 alt={config.alt}
-                className="w-full h-auto max-h-96 object-contain mx-auto"
+                className="w-full h-auto max-h-80 object-contain mx-auto"
                 data-testid="sign-reference-image"
               />
               <button
@@ -98,7 +98,7 @@ export const SignReferenceCard: React.FC<SignReferenceCardProps> = ({ mode }) =>
           aria-label={config.title}
         >
           <div
-            className="relative max-w-4xl w-full max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-3"
+            className="relative max-w-4xl w-full max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl flex flex-col gap-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
