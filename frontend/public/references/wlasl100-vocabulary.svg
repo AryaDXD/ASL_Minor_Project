@@ -4,7 +4,7 @@
 <text x="480" y="48" text-anchor="middle" fill="#f8fafc" font-size="24" font-weight="700" letter-spacing="1">ASL GLOSS VOCABULARY — WLASL100</text>
 <text x="480" y="70" text-anchor="middle" fill="#94a3b8" font-size="13">100 Isolated Sign Language Glosses Supported in Vocabulary Mode (Push-to-Sign)</text>
 <rect x="28" y="92" width="904" height="96" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="113" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">PEOPLE & FAMILY (10)</text>
+<text x="42" y="113" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">PEOPLE &amp; FAMILY (10)</text>
 <rect x="42" y="124" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="139" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">COUSIN</text>
 <rect x="168" y="124" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -26,7 +26,7 @@
 <rect x="294" y="152" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="353" y="167" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">WOMAN</text>
 <rect x="28" y="198" width="904" height="152" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="219" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">ACTIONS & VERBS (28)</text>
+<text x="42" y="219" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">ACTIONS &amp; VERBS (28)</text>
 <rect x="42" y="230" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="245" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">BOWLING</text>
 <rect x="168" y="230" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -84,7 +84,7 @@
 <rect x="798" y="314" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="857" y="329" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">WORK</text>
 <rect x="28" y="360" width="904" height="68" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="381" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">FOOD & DRINK (5)</text>
+<text x="42" y="381" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">FOOD &amp; DRINK (5)</text>
 <rect x="42" y="392" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="407" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">APPLE</text>
 <rect x="168" y="392" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -96,7 +96,7 @@
 <rect x="546" y="392" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="605" y="407" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">PIZZA</text>
 <rect x="28" y="438" width="904" height="96" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="459" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">COLORS & APPEARANCE (9)</text>
+<text x="42" y="459" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">COLORS &amp; APPEARANCE (9)</text>
 <rect x="42" y="470" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="485" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">BLACK</text>
 <rect x="168" y="470" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -116,7 +116,7 @@
 <rect x="168" y="498" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="227" y="513" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">WHITE</text>
 <rect x="28" y="544" width="904" height="96" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="565" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">OBJECTS & CLOTHING (12)</text>
+<text x="42" y="565" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">OBJECTS &amp; CLOTHING (12)</text>
 <rect x="42" y="576" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="591" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">BED</text>
 <rect x="168" y="576" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -142,7 +142,7 @@
 <rect x="546" y="604" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="605" y="619" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">TABLE</text>
 <rect x="28" y="650" width="904" height="68" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="671" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">ANIMALS & PLACES (6)</text>
+<text x="42" y="671" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">ANIMALS &amp; PLACES (6)</text>
 <rect x="42" y="682" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="697" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">AFRICA</text>
 <rect x="168" y="682" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -156,7 +156,7 @@
 <rect x="672" y="682" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="731" y="697" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">SCHOOL</text>
 <rect x="28" y="728" width="904" height="96" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="749" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">TIME, SPORTS & EVENTS (11)</text>
+<text x="42" y="749" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">TIME, SPORTS &amp; EVENTS (11)</text>
 <rect x="42" y="760" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="775" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">ACCIDENT</text>
 <rect x="168" y="760" width="118" height="22" rx="5" fill="#1e293b"/>
@@ -180,7 +180,7 @@
 <rect x="420" y="788" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="479" y="803" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">YEAR</text>
 <rect x="28" y="834" width="904" height="124" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-<text x="42" y="855" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">QUALITIES, QUESTIONS & RESPONSES (19)</text>
+<text x="42" y="855" fill="#818cf8" font-size="12" font-weight="700" letter-spacing="0.8">QUALITIES, QUESTIONS &amp; RESPONSES (19)</text>
 <rect x="42" y="866" width="118" height="22" rx="5" fill="#1e293b"/>
 <text x="101" y="881" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="600">ALL</text>
 <rect x="168" y="866" width="118" height="22" rx="5" fill="#1e293b"/>
