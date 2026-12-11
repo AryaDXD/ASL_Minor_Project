@@ -8,6 +8,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from scripts.benchmark_latency import (
+    benchmark_python_ort_latency,
+    benchmark_wasm_latency,
+    collect_hardware_metadata,
+)
 from scripts.evaluate_wer import (
     compute_edit_distance,
     compute_normalized_entropy,
@@ -81,3 +86,39 @@ def test_session_json_scorer_raw_tokens(tmp_path: Path) -> None:
     bad_file.write_text(json.dumps(bad_payload), encoding="utf-8")
     with pytest.raises(ValidationError):
         score_intermediate_session(bad_file, "HELLO BOOK")
+
+
+def test_latency_python_ort_and_hardware() -> None:
+    hw = collect_hardware_metadata()
+    assert hw["cpu_model"]
+    assert hw["cpu_cores"] >= 1
+    assert hw["ram_gb"] > 0
+    assert hw["python_version"]
+    assert hw["onnxruntime_version"]
+
+    ort_res = benchmark_python_ort_latency(warmup=5, iterations=20)
+    assert ort_res["ort_threads"] == {
+        "intra_op_num_threads": 1,
+        "inter_op_num_threads": 1,
+    }
+    models = {m["model"]: m for m in ort_res["models"]}
+    assert set(models.keys()) == {"alphabet_mlp", "dynamic_jz", "wlasl100_classifier"}
+    for m in models.values():
+        assert m["artifact_bytes"] > 0
+        assert m["p50_ms"] > 0
+        assert m["p95_ms"] >= m["p50_ms"]
+        assert m["p99_ms"] >= m["p95_ms"]
+
+    for key in ("normalize_frame", "build_trajectory_tensor", "resample_clip_to_fixed_length"):
+        assert ort_res["preprocessing"][key]["p50_ms"] > 0
+
+
+def test_latency_wasm_runner() -> None:
+    wasm_res = benchmark_wasm_latency(warmup=5, iterations=20)
+    assert wasm_res["wasm_config"] == {"numThreads": 1, "simd": True}
+    models = {m["model"]: m for m in wasm_res["models"]}
+    assert set(models.keys()) == {"alphabet_mlp", "dynamic_jz", "wlasl100_classifier"}
+    for m in models.values():
+        assert m["p50_ms"] > 0
+        assert m["p95_ms"] >= m["p50_ms"]
+        assert m["p99_ms"] >= m["p95_ms"]
