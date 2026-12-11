@@ -83,10 +83,19 @@ export function rankCandidates(
   indexed.sort((a, b) => b.prob - a.prob);
 
   const top1 = indexed[0] ?? { label: 'nothing', prob: 0 };
+  if (!Number.isFinite(top1.prob)) {
+    return {
+      top1: { label: 'nothing', prob: 0 },
+      runnerUps: [],
+      isIdle: true,
+      confidence: 0,
+    };
+  }
   const confidence = Math.round(top1.prob * 100) / 100;
   // Decision D-04 and ALP-03:
   // Predictions below threshold or predicting the 'nothing' class are mapped to Idle
-  const isIdle = top1.label === 'nothing' || confidence < threshold;
+  // Compare against Math.fround(threshold) so Float32Array boundary values like 0.70 pass while 0.696 fails
+  const isIdle = top1.label === 'nothing' || top1.prob < Math.fround(threshold);
 
   // CR-02 Fix: When sub-threshold, top1 is not accepted as predictedLabel.
   // Including top1 in runnerUps (indices 0..2) guarantees the user can still see the most probable
@@ -165,6 +174,14 @@ export async function handleWorkerMessage(
   data: WorkerInMessage,
   postMsg: (msg: WorkerOutMessage) => void
 ): Promise<void> {
+  if (!data || typeof data !== 'object' || typeof (data as { type?: unknown }).type !== 'string') {
+    postMsg({
+      type: 'ERROR',
+      error: 'Invalid worker message payload',
+    });
+    return;
+  }
+
   if (data.type === 'INIT') {
     try {
       currentThreshold = data.threshold ?? DEFAULT_SENSITIVITY_THRESHOLD;
@@ -209,6 +226,7 @@ export async function handleWorkerMessage(
     } catch (err) {
       postMsg({
         type: 'ERROR',
+        scope: 'static',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -247,6 +265,7 @@ export async function handleWorkerMessage(
     } catch (err) {
       postMsg({
         type: 'ERROR',
+        scope: 'vocab',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -257,6 +276,7 @@ export async function handleWorkerMessage(
     if (!vocabSession || vocabClasses.length === 0) {
       postMsg({
         type: 'ERROR',
+        scope: 'vocab',
         error: 'Vocabulary session not initialized',
       });
       return;
@@ -267,6 +287,7 @@ export async function handleWorkerMessage(
     if (!(trajectory instanceof Float32Array) || trajectory.length !== expectedLen) {
       postMsg({
         type: 'ERROR',
+        scope: 'vocab',
         error: `Invalid trajectory input: expected Float32Array of length ${expectedLen}, got ${
           trajectory instanceof Float32Array ? `length ${trajectory.length}` : typeof trajectory
         }`,
@@ -278,6 +299,7 @@ export async function handleWorkerMessage(
       if (!Number.isFinite(trajectory[i])) {
         postMsg({
           type: 'ERROR',
+          scope: 'vocab',
           error: `Invalid trajectory input: non-finite value at index ${i}`,
         });
         return;
@@ -317,6 +339,7 @@ export async function handleWorkerMessage(
     } catch (err) {
       postMsg({
         type: 'ERROR',
+        scope: 'vocab',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -327,6 +350,7 @@ export async function handleWorkerMessage(
     if (!session || classes.length === 0) {
       postMsg({
         type: 'ERROR',
+        scope: 'static',
         error: 'Inference session not initialized',
       });
       return;
@@ -339,6 +363,7 @@ export async function handleWorkerMessage(
     if (!(tensor instanceof Float32Array) || tensor.length !== 128) {
       postMsg({
         type: 'ERROR',
+        scope: 'static',
         error: `Invalid tensor input: expected Float32Array of length 128, got ${
           tensor instanceof Float32Array ? `length ${tensor.length}` : typeof tensor
         }`,
@@ -352,6 +377,7 @@ export async function handleWorkerMessage(
       if (!Number.isFinite(tensor[i])) {
         postMsg({
           type: 'ERROR',
+          scope: 'static',
           error: `Invalid tensor input: non-finite value at index ${i}`,
         });
         return;
@@ -365,6 +391,7 @@ export async function handleWorkerMessage(
       if (anchorError !== null) {
         postMsg({
           type: 'ERROR',
+          scope: 'static',
           error: anchorError,
         });
         return;
@@ -505,6 +532,7 @@ export async function handleWorkerMessage(
     } catch (err) {
       postMsg({
         type: 'ERROR',
+        scope: 'static',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -519,6 +547,13 @@ if (typeof self !== 'undefined') {
   };
 
   workerScope.onmessage = async (e: MessageEvent<WorkerInMessage>) => {
-    await handleWorkerMessage(e.data, (msg) => workerScope.postMessage(msg));
+    try {
+      await handleWorkerMessage(e.data, (msg) => workerScope.postMessage(msg));
+    } catch (err) {
+      workerScope.postMessage({
+        type: 'ERROR',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   };
 }

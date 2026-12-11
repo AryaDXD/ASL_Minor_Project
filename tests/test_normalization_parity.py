@@ -147,3 +147,19 @@ def test_all_golden_cases_parity(golden_data):
         assert (
             max_diff <= tolerance
         ), f"Case {case['name']} max difference {max_diff} exceeds tolerance {tolerance}"
+
+
+def test_none_landmarks_and_non_finite_coordinates_sanitized(cases):
+    """Verify {"landmarks": None} is skipped and NaN/Inf coordinates sanitize to 0.0."""
+    # None landmarks should not raise TypeError
+    assert np.all(normalize_frame([{"handedness": "Right", "landmarks": None}]) == 0.0)
+
+    canonical = cases["canonical_right_hand"]["input"][0]
+    bad_landmarks = [dict(pt) for pt in canonical["landmarks"]]
+    bad_landmarks[1] = {"x": float("nan"), "y": float("inf"), "z": float("-inf")}
+    tensor = normalize_frame([{"handedness": "Right", "score": 0.99, "landmarks": bad_landmarks}])
+    assert np.all(np.isfinite(tensor))
+    assert tensor[64 + 3] == 0.0
+    assert tensor[64 + 4] == 0.0
+    assert tensor[64 + 5] == 0.0
+    assert tensor[127] == 1.0

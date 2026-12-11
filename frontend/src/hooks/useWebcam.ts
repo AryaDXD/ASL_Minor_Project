@@ -42,6 +42,8 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
   const videoRef = useRef<HTMLVideoElement>(null);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const isSwitchingRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+  const requestIdRef = useRef<number>(0);
 
   // Stop active stream helper
   const stopTracks = useCallback(() => {
@@ -82,6 +84,7 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
         return;
       }
       isSwitchingRef.current = true;
+      const requestId = ++requestIdRef.current;
 
       setCameraStatus('requesting');
       setError(null);
@@ -102,6 +105,10 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
 
       try {
         const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (!isMountedRef.current || requestId !== requestIdRef.current) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         activeStreamRef.current = mediaStream;
         setStream(mediaStream);
         setCameraStatus('active');
@@ -134,6 +141,9 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
         // Refresh devices to capture device labels now that permission is granted
         await enumerateDevices();
       } catch (err: any) {
+        if (!isMountedRef.current || requestId !== requestIdRef.current) {
+          return;
+        }
         const errName = err?.name || '';
         let mappedType: CameraErrorType = 'Unknown';
         let userMessage = err?.message || 'Failed to acquire camera feed.';
@@ -184,6 +194,7 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
   // Initialize and handle device changes
   useEffect(() => {
     let mounted = true;
+    isMountedRef.current = true;
 
     if (autoStart) {
       startCamera();
@@ -203,6 +214,9 @@ export function useWebcam(options: UseWebcamOptions = {}): UseWebcamReturn {
 
     return () => {
       mounted = false;
+      isMountedRef.current = false;
+      requestIdRef.current += 1;
+      isSwitchingRef.current = false;
       if (typeof navigator !== 'undefined' && navigator.mediaDevices?.removeEventListener) {
         navigator.mediaDevices.removeEventListener('devicechange', handleDeviceChange);
       }

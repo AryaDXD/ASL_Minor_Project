@@ -65,6 +65,8 @@ describe('privacy: Zero-Streaming Privacy Enforcement (DEP-03, T-01-03)', () => 
       path.join(srcDir, 'features/vocabGating.ts'),
       path.join(srcDir, 'hooks/useFingerspellingBuffer.ts'),
       path.join(srcDir, 'hooks/usePushToSign.ts'),
+      path.join(srcDir, 'hooks/useTokenStream.ts'),
+      path.join(srcDir, 'hooks/useSpeechSynthesis.ts'),
       path.join(srcDir, 'components/FingerspellingBuffer.tsx'),
       path.join(srcDir, 'components/DecoderControls.tsx'),
       path.join(srcDir, 'components/ErrorBoundary.tsx'),
@@ -74,6 +76,8 @@ describe('privacy: Zero-Streaming Privacy Enforcement (DEP-03, T-01-03)', () => 
       path.join(srcDir, 'components/ModeSwitcher.tsx'),
       path.join(srcDir, 'components/PushToSignButton.tsx'),
       path.join(srcDir, 'components/VocabularyCard.tsx'),
+      path.join(srcDir, 'components/TokenStreamPanel.tsx'),
+      path.join(srcDir, 'components/InterpretationPanel.tsx'),
       path.join(srcDir, 'App.tsx'),
     ];
 
@@ -100,6 +104,29 @@ describe('privacy: Zero-Streaming Privacy Enforcement (DEP-03, T-01-03)', () => 
           `Violation of DEP-03 in ${path.basename(filePath)}: found pattern ${pattern}`
         ).toBeNull();
       }
+    }
+  });
+
+  it('enforces D-16 isolation on features/interpretClient.ts', () => {
+    const clientPath = path.resolve(__dirname, '../features/interpretClient.ts');
+    expect(fs.existsSync(clientPath), `File exists: ${clientPath}`).toBe(true);
+    const content = fs.readFileSync(clientPath, 'utf-8');
+
+    const forbiddenCameraOrLandmarkRefs = [
+      /\bMediaStream\b/,
+      /\bHTMLVideoElement\b/,
+      /\bHTMLCanvasElement\b/,
+      /\blandmarks\b/i,
+      /\.toDataURL\s*\(/,
+      /\.toBlob\s*\(/,
+    ];
+
+    for (const pattern of forbiddenCameraOrLandmarkRefs) {
+      const matches = content.match(pattern);
+      expect(
+        matches,
+        `Violation of D-16 in interpretClient.ts: found forbidden reference ${pattern}`
+      ).toBeNull();
     }
   });
 

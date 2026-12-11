@@ -16,12 +16,15 @@ import { useWebcam } from './hooks/useWebcam';
 import { useHandLandmarker, toHandDetections } from './hooks/useHandLandmarker';
 import {
   normalizeFrame,
-  computePalmDistance,
   extractHandAnchors,
 } from './features/normalization';
 import { useAlphabetClassifier } from './hooks/useAlphabetClassifier';
 import { useFingerspellingBuffer } from './hooks/useFingerspellingBuffer';
 import { usePushToSign } from './hooks/usePushToSign';
+import { useTokenStream } from './hooks/useTokenStream';
+import { useSpeechSynthesis } from './hooks/useSpeechSynthesis';
+import { interpretTokens, InterpretClientError } from './features/interpretClient';
+import type { InterpretationResult } from './types/interpret';
 import {
   DEFAULT_SENSITIVITY_THRESHOLD,
   DEFAULT_VOCAB_CONFIDENCE_THRESHOLD,
@@ -40,6 +43,8 @@ import { SensitivitySlider } from './components/SensitivitySlider';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { PushToSignButton } from './components/PushToSignButton';
 import { VocabularyCard } from './components/VocabularyCard';
+import { TokenStreamPanel } from './components/TokenStreamPanel';
+import { InterpretationPanel } from './components/InterpretationPanel';
 
 export const App: React.FC = () => {
   const {
@@ -62,6 +67,20 @@ export const App: React.FC = () => {
   const [threshold, setThreshold] = useState(DEFAULT_SENSITIVITY_THRESHOLD);
   const [vocabThreshold, setVocabThreshold] = useState(DEFAULT_VOCAB_CONFIDENCE_THRESHOLD);
   const [recentGlosses, setRecentGlosses] = useState<string[]>([]);
+
+  // Phase 5: Unified token stream, guardrailed LLM interpretation, and Web Speech TTS
+  const tokenStream = useTokenStream();
+  const tts = useSpeechSynthesis();
+  const [interpretationResult, setInterpretationResult] =
+    useState<InterpretationResult | null>(null);
+  const [interpretedSnapshotKey, setInterpretedSnapshotKey] =
+    useState<string>('');
+  const [isInterpreting, setIsInterpreting] = useState<boolean>(false);
+  const [interpretError, setInterpretError] = useState<string | null>(null);
+
+  const isInterpretationStale =
+    interpretationResult !== null &&
+    tokenStream.snapshotKey !== interpretedSnapshotKey;
 
   const handleThresholdChange = useCallback((nextThreshold: number) => {
     setThreshold((prev) => (Math.abs(nextThreshold - prev) < 1e-4 ? prev : nextThreshold));
@@ -146,8 +165,9 @@ export const App: React.FC = () => {
       lastAppendedVocabResultRef.current = vocabResult;
       const gloss = vocabResult.predictedGloss;
       setRecentGlosses((prev) => [...prev, gloss]);
+      tokenStream.appendVocabGloss(gloss, vocabResult.confidence);
     }
-  }, [vocabResult]);
+  }, [vocabResult, tokenStream.appendVocabGloss]);
 
   // Push-to-Sign clip recording hook (active only in Vocabulary mode when camera & vocab engine are ready)
   const pushToSign = usePushToSign({
@@ -157,6 +177,7 @@ export const App: React.FC = () => {
     confidenceThreshold: vocabThreshold,
     classifyClip,
     vocabResult,
+    vocabError,
   });
 
   const activeVocabResult = pushToSign.localResult ?? vocabResult;
@@ -198,16 +219,61 @@ export const App: React.FC = () => {
     bufferState.setIsEditing(false);
   }, [bufferState]);
 
+  const handleAddWord = useCallback(() => {
+    tokenStream.addFingerspelledWord(
+      bufferState.bufferText,
+      bufferState.letterConfidences
+    );
+  }, [
+    tokenStream.addFingerspelledWord,
+    bufferState.bufferText,
+    bufferState.letterConfidences,
+  ]);
+
+  const handleInterpret = useCallback(async () => {
+    if (tokenStream.tokens.length === 0 || isInterpreting) {
+      return;
+    }
+    tts.stop();
+    setIsInterpreting(true);
+    setInterpretError(null);
+    const requestSnapshotKey = tokenStream.snapshotKey;
+    try {
+      const result = await interpretTokens(tokenStream.intermediateRecord);
+      setInterpretationResult(result);
+      setInterpretedSnapshotKey(requestSnapshotKey);
+    } catch (err) {
+      if (err instanceof InterpretClientError) {
+        setInterpretError(err.message);
+      } else {
+        setInterpretError(
+          'Interpretation Failed: Could not reach the translation backend. Verify the FastAPI server is running and retry.'
+        );
+      }
+    } finally {
+      setIsInterpreting(false);
+    }
+  }, [
+    tokenStream.tokens.length,
+    tokenStream.snapshotKey,
+    tokenStream.intermediateRecord,
+    isInterpreting,
+    tts.stop,
+  ]);
+
+  const handleToggleTts = useCallback(() => {
+    if (interpretationResult?.interpretation) {
+      tts.toggle(interpretationResult.interpretation);
+    }
+  }, [interpretationResult, tts.toggle]);
+
   // Presence flags at index 63 (Left Hand) and 127 (Right Hand)
   const isLeftPresent = normalizedTensor[63] === 1.0;
   const isRightPresent = normalizedTensor[127] === 1.0;
 
-  // Palm normalization denominator d_palm = ||P9 - P0||
-  const leftHand = handDetections.find((h) => h.handedness === 'Left');
-  const rightHand = handDetections.find((h) => h.handedness === 'Right');
-
-  const leftDPalm = leftHand ? computePalmDistance(leftHand.landmarks[0], leftHand.landmarks[9]) : null;
-  const rightDPalm = rightHand ? computePalmDistance(rightHand.landmarks[0], rightHand.landmarks[9]) : null;
+  // Palm normalization denominator d_palm = ||P9 - P0|| from best selected hand anchors
+  const leftDPalm = isLeftPresent ? handAnchors[3] : null;
+  const rightDPalm = isRightPresent ? handAnchors[7] : null;
 
   // Origin check: Landmark 0 should be normalized to origin [0.000, 0.000, 0.000]
   const leftOrigin = [normalizedTensor[0], normalizedTensor[1], normalizedTensor[2]];
@@ -430,6 +496,8 @@ export const App: React.FC = () => {
                 onTogglePause={bufferState.togglePause}
                 onStartEditing={handleStartEditing}
                 onFinishEditing={handleFinishEditing}
+                onAddWord={handleAddWord}
+                isTokenStreamFull={tokenStream.isFull}
               />
 
               <DecoderControls
@@ -621,6 +689,42 @@ export const App: React.FC = () => {
           </div>
         </section>
       </main>
+
+      {/* Full-Width Token Stream Review & AI Interpretation Workspace */}
+      <section
+        aria-label="Token Stream Review and AI Interpretation"
+        className="max-w-7xl w-full mx-auto px-6 pb-8 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6"
+      >
+        <div className="lg:col-span-6">
+          <TokenStreamPanel
+            tokens={tokenStream.tokens}
+            intermediateRecord={tokenStream.intermediateRecord}
+            isClearConfirmOpen={tokenStream.isClearConfirmOpen}
+            onEditToken={tokenStream.editToken}
+            onMoveToken={tokenStream.moveToken}
+            onDeleteToken={tokenStream.deleteToken}
+            onRequestClear={tokenStream.requestClear}
+            onConfirmClear={tokenStream.confirmClear}
+            onCancelClear={tokenStream.cancelClear}
+          />
+        </div>
+
+        <div className="lg:col-span-6">
+          <InterpretationPanel
+            tokenCount={tokenStream.tokens.length}
+            result={interpretationResult}
+            isLoading={isInterpreting}
+            isStale={isInterpretationStale}
+            errorMessage={interpretError}
+            onInterpret={handleInterpret}
+            isTtsSupported={tts.isSupported}
+            isSpeaking={tts.isSpeaking}
+            speechRate={tts.rate}
+            onSpeechRateChange={tts.setRate}
+            onToggleTts={handleToggleTts}
+          />
+        </div>
+      </section>
     </div>
   );
 };

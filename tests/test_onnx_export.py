@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from asl.models.alphabet_mlp import INPUT_DIM, NUM_CLASSES, AlphabetMLP
-from scripts.extract_landmarks import TARGET_CLASSES
+from scripts.data.extract_landmarks import TARGET_CLASSES
 
 ONNX_MODEL_PATH = Path("frontend/public/models/alphabet_mlp.onnx")
 CLASSES_JSON_PATH = Path("frontend/public/models/alphabet_classes.json")

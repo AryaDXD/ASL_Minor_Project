@@ -14,8 +14,8 @@ from asl.features import (
     mirror_sequence,
     normalize_frame,
 )
-from scripts.extract_landmarks import mirror_normalized_tensor
-from scripts.record_dynamic_letters import (
+from scripts.data.extract_landmarks import mirror_normalized_tensor
+from scripts.tools.record_dynamic_letters import (
     TARGET_DYNAMIC_LABELS,
     parse_args,
     record_dynamic_clips,

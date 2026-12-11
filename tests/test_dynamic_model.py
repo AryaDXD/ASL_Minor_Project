@@ -17,7 +17,7 @@ from asl.models import (
     DYNAMIC_SEQUENCE_LENGTH,
     DynamicJZGRU,
 )
-from scripts.prepare_dynamic_data import (
+from scripts.data.prepare_dynamic_data import (
     _load_recorded_clips,
     _split_recorded_clips_by_group,
     prepare_dynamic_datasets,
@@ -25,7 +25,7 @@ from scripts.prepare_dynamic_data import (
     synthesize_negative_trajectory,
     synthesize_z_trajectory,
 )
-from scripts.train_dynamic import (
+from scripts.train.train_dynamic import (
     evaluate_dynamic_model,
     load_dynamic_partition,
     run_training_pipeline,
@@ -371,7 +371,7 @@ def test_alp02_gates_raise_value_error_under_python_o():
     code = (
         "import torch\n"
         "from asl.models import DYNAMIC_CLASSES, DynamicJZGRU\n"
-        "from scripts.train_dynamic import evaluate_dynamic_model\n"
+        "from scripts.train.train_dynamic import evaluate_dynamic_model\n"
         "torch.manual_seed(0)\n"
         "model = DynamicJZGRU()\n"
         "x = torch.zeros((6, 24, 140), dtype=torch.float32)\n"

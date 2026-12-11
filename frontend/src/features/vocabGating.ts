@@ -30,9 +30,6 @@ export function computeNormalizedEntropy(probs: Float32Array): number {
   }
 
   const maxEntropy = Math.log(numClasses);
-  if (maxEntropy <= 0) {
-    return 0;
-  }
 
   let entropy = 0;
   for (let i = 0; i < numClasses; i++) {

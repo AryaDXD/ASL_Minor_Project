@@ -14,9 +14,9 @@ from asl.models import (
     WLASL_SEQUENCE_LENGTH,
     WlaslBiGRU,
 )
-from scripts.export_wlasl_onnx import export_wlasl_to_onnx
-from scripts.prepare_wlasl_data import WLASL100_DEFAULT_GLOSSES, generate_synthetic_wlasl_dataset
-from scripts.train_wlasl import load_wlasl_partition, train_wlasl_model
+from scripts.export.export_wlasl_onnx import export_wlasl_to_onnx
+from scripts.data.prepare_wlasl_data import WLASL100_DEFAULT_GLOSSES, generate_synthetic_wlasl_dataset
+from scripts.train.train_wlasl import load_wlasl_partition, train_wlasl_model
 
 ONNX_MODEL_PATH = Path("frontend/public/models/wlasl100_classifier.onnx")
 CLASSES_JSON_PATH = Path("frontend/public/models/wlasl100_classes.json")

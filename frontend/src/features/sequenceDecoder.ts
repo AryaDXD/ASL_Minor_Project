@@ -167,6 +167,8 @@ export class SequenceDecoder {
         this.voteWindow = [];
       }
 
+      this.candidateLabel = null;
+      this.candidateStartMs = null;
       return {
         candidateLabel: null,
         ghostLabel: null,
@@ -213,6 +215,8 @@ export class SequenceDecoder {
         };
       }
 
+      this.candidateLabel = null;
+      this.candidateStartMs = null;
       return {
         candidateLabel: null,
         ghostLabel: null,

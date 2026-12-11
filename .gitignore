@@ -1,13 +1,45 @@
+# Environment & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Python
 .venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+
+# Node / Frontend
 node_modules/
 dist/
-__pycache__/
-*.pyc
-.pytest_cache/
+frontend/dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Generated WASM & local datasets
 frontend/public/wasm/
 dataset/
 data/
-.agents/
-.planning/.gsd-allow-shrink
-.planning/state.json
 
+# Local tooling, planning, and thesis files
+.agents/
+.planning/
+minor_project_ASL/
+
+# Logs & OS/IDE files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -5,6 +5,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Plus,
   Space,
   Trash2,
 } from 'lucide-react';
@@ -26,6 +27,8 @@ export interface FingerspellingBufferProps {
   onTogglePause: () => void;
   onStartEditing: () => void;
   onFinishEditing: () => void;
+  onAddWord?: () => void;
+  isTokenStreamFull?: boolean;
   className?: string;
 }
 
@@ -57,6 +60,8 @@ export const FingerspellingBuffer: React.FC<FingerspellingBufferProps> = ({
   onTogglePause,
   onStartEditing,
   onFinishEditing,
+  onAddWord,
+  isTokenStreamFull = false,
   className = '',
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -302,6 +307,21 @@ export const FingerspellingBuffer: React.FC<FingerspellingBufferProps> = ({
           )}
           <span>{pauseLabel}</span>
         </button>
+
+        {onAddWord && (
+          <button
+            type="button"
+            onClick={onAddWord}
+            disabled={bufferText.trim().length === 0 || Boolean(isTokenStreamFull)}
+            aria-label="Add Word"
+            title="Add Word"
+            data-testid="buffer-add-word-btn"
+            className="inline-flex items-center px-4 py-2 gap-1 rounded text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <Plus className="w-4 h-4 flex-shrink-0" />
+            <span>Add Word</span>
+          </button>
+        )}
       </div>
     </div>
   );

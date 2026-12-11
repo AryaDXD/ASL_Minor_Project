@@ -28,11 +28,11 @@ function selectBestHands(hands: HandDetection[]): {
     if (!hand.landmarks || hand.landmarks.length !== POINTS_PER_HAND) continue;
     const score = hand.score ?? 1.0;
     if (hand.handedness === 'Left') {
-      if (!bestLeft || score > (bestLeft.score ?? 0)) {
+      if (!bestLeft || score > (bestLeft.score ?? 1.0)) {
         bestLeft = hand;
       }
     } else if (hand.handedness === 'Right') {
-      if (!bestRight || score > (bestRight.score ?? 0)) {
+      if (!bestRight || score > (bestRight.score ?? 1.0)) {
         bestRight = hand;
       }
     }

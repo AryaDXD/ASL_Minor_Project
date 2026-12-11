@@ -214,4 +214,25 @@ describe('normalization parity suite', () => {
     }
     expect(badPalmTensor[127]).toBe(1.0);
   });
+
+  it('undefined score defaults to 1.0 and is not overwritten by lower-scored hand', () => {
+    const canonical = getCase('canonical_right_hand');
+    const clenched = getCase('clenched_fist');
+
+    const defaultScoredFirst: HandDetection = {
+      handedness: 'Right',
+      landmarks: canonical.input[0].landmarks,
+    };
+    const lowScoredSecond: HandDetection = {
+      handedness: 'Right',
+      score: 0.2,
+      landmarks: clenched.input[0].landmarks,
+    };
+
+    const tensor = normalizeFrame([defaultScoredFirst, lowScoredSecond]);
+    const canonicalTensor = normalizeFrame([defaultScoredFirst]);
+    for (let i = 0; i < FEATURE_VECTOR_SIZE; i++) {
+      expect(tensor[i]).toBe(canonicalTensor[i]);
+    }
+  });
 });

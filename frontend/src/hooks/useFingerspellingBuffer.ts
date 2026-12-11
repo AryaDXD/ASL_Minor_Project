@@ -27,6 +27,7 @@ export interface UseFingerspellingBufferOptions {
 
 export interface UseFingerspellingBufferReturn {
   bufferText: string;
+  letterConfidences: number[];
   setBufferText: (nextText: string) => void;
   presetId: SpeedPresetId;
   setPresetId: (presetId: SpeedPresetId) => void;
@@ -76,6 +77,7 @@ export function useFingerspellingBuffer(
   } = options;
 
   const [bufferText, setBufferTextState] = useState<string>('');
+  const [letterConfidences, setLetterConfidences] = useState<number[]>([]);
   const [presetId, setPresetIdState] = useState<SpeedPresetId>('balanced');
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
@@ -110,21 +112,13 @@ export function useFingerspellingBuffer(
   isClearConfirmOpenRef.current = isClearConfirmOpen;
   const hasTextRef = useRef<boolean>(bufferText.length > 0);
   hasTextRef.current = bufferText.length > 0;
+  const bufferTextRef = useRef<string>(bufferText);
+  bufferTextRef.current = bufferText;
 
   // Keep latest anchors available via ref without triggering decoding on anchor-only updates
   useEffect(() => {
     handAnchorsRef.current = handAnchors;
   }, [handAnchors]);
-
-  // Synchronize speed preset without invoking decoder.process
-  useEffect(() => {
-    decoder.setPreset(presetId);
-  }, [decoder, presetId]);
-
-  // Synchronize pause state without invoking decoder.process
-  useEffect(() => {
-    decoder.setPaused(isPaused);
-  }, [decoder, isPaused]);
 
   // Cleanup active commit pulse timer on unmount
   useEffect(() => {
@@ -165,6 +159,7 @@ export function useFingerspellingBuffer(
     if (snapshot.committedChar && !isPausedRef.current && !isEditingRef.current) {
       const committed = snapshot.committedChar;
       setBufferTextState((prev) => prev + committed);
+      setLetterConfidences((prev) => [...prev, result.confidence]);
 
       if (pulseTimeoutRef.current !== null) {
         clearTimeout(pulseTimeoutRef.current);
@@ -182,7 +177,34 @@ export function useFingerspellingBuffer(
   }, [result, isCameraActive, isClassifierReady, isEditing, decoder, audioCue]);
 
   const setBufferText = useCallback((nextText: string) => {
+    const prevText = bufferTextRef.current;
+    bufferTextRef.current = nextText;
     setBufferTextState(nextText);
+    setLetterConfidences((prev) => {
+      if (nextText.length === 0) return [];
+      let prefix = 0;
+      const minLen = Math.min(prevText.length, nextText.length);
+      while (prefix < minLen && prevText[prefix] === nextText[prefix]) {
+        prefix += 1;
+      }
+      let suffix = 0;
+      while (
+        suffix < prevText.length - prefix &&
+        suffix < nextText.length - prefix &&
+        prevText[prevText.length - 1 - suffix] === nextText[nextText.length - 1 - suffix]
+      ) {
+        suffix += 1;
+      }
+      const insertedCount = nextText.length - prefix - suffix;
+      const head = prev.slice(0, Math.min(prefix, prev.length));
+      const tail = suffix > 0 ? prev.slice(Math.max(0, prev.length - suffix)) : [];
+      const missing = Math.max(0, nextText.length - head.length - tail.length);
+      return [
+        ...head,
+        ...Array.from({ length: Math.max(insertedCount, missing) }, () => 1.0),
+        ...tail,
+      ].slice(0, nextText.length);
+    });
     if (nextText.length === 0) {
       setIsClearConfirmOpen(false);
     }
@@ -230,6 +252,7 @@ export function useFingerspellingBuffer(
 
   const confirmClear = useCallback(() => {
     setBufferTextState('');
+    setLetterConfidences([]);
     setIsClearConfirmOpen(false);
     setJustCommittedPulse(false);
     if (pulseTimeoutRef.current !== null) {
@@ -240,6 +263,7 @@ export function useFingerspellingBuffer(
 
   const handleInsertSpace = useCallback(() => {
     setBufferTextState((prev) => insertSpace(prev));
+    setLetterConfidences((prev) => [...prev, 1.0]);
   }, []);
 
   const handleBackspace = useCallback(() => {
@@ -250,6 +274,7 @@ export function useFingerspellingBuffer(
       }
       return next;
     });
+    setLetterConfidences((prev) => (prev.length === 0 ? prev : prev.slice(0, -1)));
   }, []);
 
   // Register focus-guarded global window keyboard shortcuts (BUF-03, T-03-03)
@@ -325,6 +350,7 @@ export function useFingerspellingBuffer(
 
   return {
     bufferText,
+    letterConfidences,
     setBufferText,
     presetId,
     setPresetId,

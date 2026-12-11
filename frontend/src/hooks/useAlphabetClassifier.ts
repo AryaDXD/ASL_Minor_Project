@@ -79,6 +79,8 @@ export class AlphabetClassifierController {
   private vocabResult: VocabClassificationResult | null = null;
   private vocabInitPending = false;
   private isVocabBusy = false;
+  private frameEpoch = 0;
+  private inFlightEpoch = 0;
 
   constructor(
     options: UseAlphabetClassifierOptions = {},
@@ -143,6 +145,9 @@ export class AlphabetClassifierController {
       this.notify();
     } else if (msg.type === 'RESULT') {
       this.isBusy = false;
+      if (this.inFlightEpoch !== this.frameEpoch) {
+        return;
+      }
       this.currentError = null; // WR-01 Fix: clear transient error on successful result
       this.currentResult = msg.result;
       this.notify();
@@ -157,23 +162,37 @@ export class AlphabetClassifierController {
       this.vocabResult = msg.result;
       this.notifyVocab();
     } else if (msg.type === 'ERROR') {
-      this.isBusy = false;
-      if (this.vocabInitPending || this.isVocabBusy) {
+      if (msg.scope === 'vocab') {
         this.vocabInitPending = false;
         this.isVocabBusy = false;
         this.vocabError = msg.error;
         this.notifyVocab();
-      } else {
+      } else if (msg.scope === 'static') {
+        this.isBusy = false;
         this.currentError = msg.error;
         this.notify();
+      } else {
+        this.isBusy = false;
+        if (this.vocabInitPending || this.isVocabBusy) {
+          this.vocabInitPending = false;
+          this.isVocabBusy = false;
+          this.vocabError = msg.error;
+          this.notifyVocab();
+        } else {
+          this.currentError = msg.error;
+          this.notify();
+        }
       }
     }
   }
 
   public handleWorkerError(e: ErrorEvent) {
     this.isBusy = false;
+    this.vocabInitPending = false;
+    this.isVocabBusy = false;
     this.currentError = e.message || 'Worker runtime error';
     this.notify();
+    this.notifyVocab();
   }
 
   public setThreshold(threshold: number) {
@@ -196,6 +215,7 @@ export class AlphabetClassifierController {
   }
 
   public reset() {
+    this.frameEpoch += 1;
     this.isBusy = false;
     this.isReady = false;
     this.currentError = null;
@@ -270,6 +290,7 @@ export class AlphabetClassifierController {
     const slot1Present = tensor[127] === 1.0;
 
     if (!slot0Present && !slot1Present) {
+      this.frameEpoch += 1;
       if (!this.currentResult.isIdle || this.currentResult.confidence > 0) {
         this.currentResult = { ...INITIAL_IDLE_RESULT };
         this.notify();
@@ -284,6 +305,7 @@ export class AlphabetClassifierController {
     }
 
     this.isBusy = true;
+    this.inFlightEpoch = this.frameEpoch;
     const classifyMessage: WorkerInMessage =
       handAnchors !== undefined
         ? { type: 'CLASSIFY', tensor, handAnchors }

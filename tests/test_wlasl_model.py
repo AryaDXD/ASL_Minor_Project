@@ -13,7 +13,7 @@ from asl.models import (
     WLASL_SEQUENCE_LENGTH,
     WlaslBiGRU,
 )
-from scripts.prepare_wlasl_data import (
+from scripts.data.prepare_wlasl_data import (
     WLASL100_DEFAULT_GLOSSES,
     generate_synthetic_wlasl_dataset,
     prepare_wlasl_dataset,

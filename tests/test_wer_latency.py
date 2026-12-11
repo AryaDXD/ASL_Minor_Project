@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from scripts.benchmark_latency import (
+from scripts.eval.benchmark_latency import (
     benchmark_python_ort_latency,
     benchmark_wasm_latency,
     collect_hardware_metadata,
 )
-from scripts.evaluate_wer import (
+from scripts.eval.evaluate_wer import (
     compute_edit_distance,
     compute_normalized_entropy,
     evaluate_wlasl_wer,

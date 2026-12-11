@@ -15,7 +15,7 @@ from asl.models.dynamic_jz import (
     DYNAMIC_SEQUENCE_LENGTH,
     DynamicJZGRU,
 )
-from scripts.export_dynamic_onnx import (
+from scripts.export.export_dynamic_onnx import (
     export_dynamic_and_verify,
     generate_dynamic_test_sequences,
 )
@@ -130,7 +130,7 @@ def test_ort_parity_gate_raises_value_error_under_python_o(tmp_path: Path):
 
     code = (
         "from pathlib import Path\n"
-        "from scripts.export_dynamic_onnx import export_dynamic_and_verify\n"
+        "from scripts.export.export_dynamic_onnx import export_dynamic_and_verify\n"
         "try:\n"
         "    export_dynamic_and_verify(\n"
         f"        checkpoint_path=Path({str(ckpt_path)!r}),\n"

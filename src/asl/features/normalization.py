@@ -37,8 +37,8 @@ def _get_score(hand: Any) -> float:
 def _get_landmarks(hand: Any) -> List[Any]:
     """Extract landmarks list from dict or object."""
     if isinstance(hand, dict):
-        return hand.get("landmarks", [])
-    return getattr(hand, "landmarks", [])
+        return hand.get("landmarks") or []
+    return getattr(hand, "landmarks", None) or []
 
 
 def _write_hand_slot(tensor: np.ndarray, offset: int, landmarks: List[Any]) -> None:
@@ -65,7 +65,7 @@ def _write_hand_slot(tensor: np.ndarray, offset: int, landmarks: List[Any]) -> N
     dz9 = p9_z - p0_z
 
     d_palm = float(np.sqrt(dx9 * dx9 + dy9 * dy9 + dz9 * dz9))
-    scale = 1.0 / d_palm if d_palm > 1e-6 else 1.0
+    scale = 1.0 / d_palm if np.isfinite(d_palm) and d_palm > 1e-6 else 1.0
 
     for i in range(POINTS_PER_HAND):
         pt = landmarks[i]
@@ -74,9 +74,12 @@ def _write_hand_slot(tensor: np.ndarray, offset: int, landmarks: List[Any]) -> N
         pt_y = _get_coord(pt, "y")
         pt_z = _get_coord(pt, "z")
 
-        tensor[base] = np.float32((pt_x - p0_x) * scale)
-        tensor[base + 1] = np.float32((pt_y - p0_y) * scale)
-        tensor[base + 2] = np.float32((pt_z - p0_z) * scale)
+        vx = (pt_x - p0_x) * scale
+        vy = (pt_y - p0_y) * scale
+        vz = (pt_z - p0_z) * scale
+        tensor[base] = np.float32(vx) if np.isfinite(vx) else np.float32(0.0)
+        tensor[base + 1] = np.float32(vy) if np.isfinite(vy) else np.float32(0.0)
+        tensor[base + 2] = np.float32(vz) if np.isfinite(vz) else np.float32(0.0)
 
     tensor[offset + 63] = np.float32(1.0)
 

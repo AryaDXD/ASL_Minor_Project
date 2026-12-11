@@ -46,7 +46,8 @@ export function toHandDetections(result: HandLandmarkerResult | null): HandDetec
     // MediaPipe provides handedness categories per detected hand
     const handednessCategory = result.handedness?.[i]?.[0];
     const categoryName = handednessCategory?.categoryName;
-    const handedness: Handedness = categoryName === 'Right' ? 'Right' : 'Left';
+    if (categoryName !== 'Left' && categoryName !== 'Right') continue;
+    const handedness: Handedness = categoryName;
     const score = handednessCategory?.score ?? 1.0;
 
     const points: LandmarkPoint[] = landmarks.map((lm: NormalizedLandmark) => ({
@@ -98,20 +99,13 @@ export function useHandLandmarker(
   // Initialize HandLandmarker on mount
   useEffect(() => {
     isMountedRef.current = true;
+    setIsReady(false);
     setIsLoading(true);
     setError(null);
 
     async function initializeLandmarker() {
       try {
-        let vision;
-        try {
-          vision = await FilesetResolver.forVisionTasks(wasmPath);
-        } catch {
-          // Fallback to static CDN if local WASM path resolution fails
-          vision = await FilesetResolver.forVisionTasks(
-            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
-          );
-        }
+        const vision = await FilesetResolver.forVisionTasks(wasmPath);
 
         if (!isMountedRef.current) return;
 
@@ -148,6 +142,7 @@ export function useHandLandmarker(
     return () => {
       isMountedRef.current = false;
       isTrackingActiveRef.current = false;
+      setIsReady(false);
 
       // Cancel any pending video frame callbacks
       if (frameCallbackIdRef.current !== null && videoRef?.current) {

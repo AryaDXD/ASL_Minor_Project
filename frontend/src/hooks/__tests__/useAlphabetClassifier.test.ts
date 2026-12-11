@@ -637,4 +637,90 @@ describe('useAlphabetClassifier and AlphabetClassifierController', () => {
       });
     });
   });
+
+  describe('CR-01 & WR-01: Scoped worker errors & zero-presence epoch', () => {
+    it('routes scoped ERRORs without conflating static/vocab busy state and resets vocab on worker error', () => {
+      let latestVocabError: string | null = null;
+      const controller = new AlphabetClassifierController(
+        {},
+        () =>
+          ({
+            postMessage: mockPostMessage,
+            terminate: mockTerminate,
+            onmessage: null,
+            onerror: null,
+          }) as unknown as Worker,
+        undefined,
+        (vocabState) => {
+          latestVocabError = vocabState.vocabError;
+        }
+      );
+      controller.handleWorkerMessage({ type: 'READY' });
+
+      // Start a static frame AND vocab init concurrently
+      const presentTensor = new Float32Array(128);
+      presentTensor[63] = 1.0;
+      controller.processFrame(presentTensor);
+      controller.initVocab();
+
+      // Static error must not clear vocabInitPending or set vocabError
+      controller.handleWorkerMessage({
+        type: 'ERROR',
+        scope: 'static',
+        error: 'Static failure',
+      });
+      expect(controller.getError()).toBe('Static failure');
+      expect(latestVocabError).toBeNull();
+      // Subsequent initVocab is still blocked while vocabInitPending is true
+      mockPostMessage.mockClear();
+      controller.initVocab();
+      expect(mockPostMessage).not.toHaveBeenCalled();
+
+      // Vocab error clears vocabInitPending without clearing static state
+      controller.handleWorkerMessage({
+        type: 'ERROR',
+        scope: 'vocab',
+        error: 'Vocab failure',
+      });
+      expect(latestVocabError).toBe('Vocab failure');
+
+      // Worker runtime error resets both static and vocab pending flags so initVocab can retry
+      controller.initVocab();
+      controller.handleWorkerError({ message: 'Worker crashed' } as ErrorEvent);
+      expect(controller.getError()).toBe('Worker crashed');
+      mockPostMessage.mockClear();
+      controller.initVocab();
+      expect(mockPostMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'INIT_VOCAB' })
+      );
+    });
+
+    it('ignores stale worker RESULT after main-thread zero-presence bypass', () => {
+      const controller = createTestController();
+      controller.handleWorkerMessage({ type: 'READY' });
+
+      const presentTensor = new Float32Array(128);
+      presentTensor[63] = 1.0;
+      expect(controller.processFrame(presentTensor)).toBe(true);
+
+      // Hand disappears before worker finishes
+      const emptyTensor = new Float32Array(128);
+      expect(controller.processFrame(emptyTensor)).toBe(false);
+
+      // Stale RESULT arrives from worker
+      controller.handleWorkerMessage({
+        type: 'RESULT',
+        result: {
+          predictedLabel: 'A',
+          confidence: 0.95,
+          runnerUps: [],
+          isIdle: false,
+          latencyMs: 2.0,
+          source: 'static',
+        },
+      });
+
+      expect(controller.getResult()).toEqual(INITIAL_IDLE_RESULT);
+    });
+  });
 });

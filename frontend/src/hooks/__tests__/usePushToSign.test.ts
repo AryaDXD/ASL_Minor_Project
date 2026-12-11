@@ -593,5 +593,82 @@ describe('usePushToSign, shared worker vocab dispatch, and keyboard isolation', 
         root.unmount();
       });
     });
+
+    it('exits evaluating on vocabError, blocks Spacebar while evaluating, and catches non-finite clip errors', () => {
+      const { container, mockWindow } = createTestEnvironment();
+      const root = createRoot(container);
+      const classifyClip = vi.fn().mockReturnValue(true);
+
+      let hookState!: UsePushToSignReturn;
+      function Harness(props: UsePushToSignOptions) {
+        hookState = usePushToSign(props);
+        return React.createElement('div', null, hookState.status);
+      }
+
+      const baseFrame = makeHandFrame(true);
+      const baseProps: UsePushToSignOptions = {
+        enabled: true,
+        normalizedTensor: baseFrame,
+        confidenceThreshold: 0.55,
+        classifyClip,
+        vocabResult: null,
+        vocabError: null,
+      };
+
+      act(() => {
+        root.render(React.createElement(Harness, baseProps));
+      });
+      act(() => {
+        hookState.startRecording();
+      });
+      for (let i = 0; i < 6; i++) {
+        act(() => {
+          const f = new Float32Array(baseFrame);
+          f[0] = i * 0.01;
+          root.render(React.createElement(Harness, { ...baseProps, normalizedTensor: f }));
+        });
+      }
+      act(() => {
+        hookState.stopAndClassify();
+      });
+      expect(hookState.status).toBe('evaluating');
+
+      // Spacebar while evaluating must not start a new recording
+      act(() => {
+        mockWindow.dispatchWindowEvent('keydown', {
+          key: ' ',
+          code: 'Space',
+          preventDefault: vi.fn(),
+        });
+      });
+      expect(hookState.status).toBe('evaluating');
+
+      // Worker error transitions evaluating -> idle
+      act(() => {
+        root.render(React.createElement(Harness, { ...baseProps, vocabError: 'Worker failed' }));
+      });
+      expect(hookState.status).toBe('idle');
+
+      // Non-finite frame during recording is caught cleanly without crashing
+      act(() => {
+        hookState.startRecording();
+      });
+      for (let i = 0; i < 6; i++) {
+        act(() => {
+          const f = new Float32Array(baseFrame);
+          f[0] = i === 2 ? Number.NaN : i * 0.01;
+          root.render(React.createElement(Harness, { ...baseProps, normalizedTensor: f }));
+        });
+      }
+      act(() => {
+        hookState.stopAndClassify();
+      });
+      expect(hookState.status).toBe('idle');
+      expect(hookState.localResult?.rejectionReason).toBe('insufficient_hands');
+
+      act(() => {
+        root.unmount();
+      });
+    });
   });
 });

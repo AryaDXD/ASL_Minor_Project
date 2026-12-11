@@ -140,6 +140,7 @@ describe('inference.worker lifecycle and protocol', () => {
 
       expect(mockPostMessage).toHaveBeenCalledWith({
         type: 'ERROR',
+        scope: 'static',
         error: 'WASM compilation failed',
       });
       expect(getWorkerState().hasSession).toBe(false);
@@ -160,6 +161,7 @@ describe('inference.worker lifecycle and protocol', () => {
 
       expect(mockPostMessage).toHaveBeenCalledWith({
         type: 'ERROR',
+        scope: 'static',
         error: 'Inference session not initialized',
       });
     });
@@ -207,6 +209,7 @@ describe('inference.worker lifecycle and protocol', () => {
 
         expect(mockPostMessage).toHaveBeenCalledWith({
           type: 'ERROR',
+          scope: 'static',
           error: 'Invalid tensor input: non-finite value at index 5',
         });
         expect(mockPostMessage).not.toHaveBeenCalledWith(
@@ -731,5 +734,30 @@ describe('inference.worker lifecycle and protocol', () => {
         expect(mockVocabRun).not.toHaveBeenCalled();
       }
     );
+  });
+
+  describe('WR-02 & WR-03: NaN logit guard, unrounded threshold, and payload validation', () => {
+    it('maps NaN logits to idle and rejects 0.696 against 0.70 threshold', async () => {
+      const { rankCandidates, softmax } = await import('../inference.worker');
+
+      const nanProbs = softmax(new Float32Array([Number.NaN, 1.0]));
+      const nanRanked = rankCandidates(nanProbs, ['A', 'B'], 0.70);
+      expect(nanRanked.isIdle).toBe(true);
+      expect(nanRanked.confidence).toBe(0);
+
+      const borderRanked = rankCandidates(new Float32Array([0.696, 0.304]), ['A', 'B'], 0.70);
+      expect(borderRanked.confidence).toBe(0.7);
+      expect(borderRanked.isIdle).toBe(true);
+    });
+
+    it('emits ERROR for malformed null/non-object worker payloads', async () => {
+      await handleWorkerMessage(null as unknown as WorkerInMessage, mockPostMessage);
+      expect(mockPostMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'ERROR',
+          error: 'Invalid worker message payload',
+        })
+      );
+    });
   });
 });

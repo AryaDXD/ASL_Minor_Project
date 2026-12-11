@@ -7,7 +7,7 @@ from asl.features.normalization import (
     FLOATS_PER_HAND,
     POINTS_PER_HAND,
 )
-from scripts.extract_landmarks import (
+from scripts.data.extract_landmarks import (
     TARGET_CLASSES,
     mirror_normalized_tensor,
 )
@@ -113,7 +113,7 @@ def test_mirror_normalized_tensor_empty():
 
 def test_extract_features_from_image_idle_class(monkeypatch):
     """Verify that extract_features_from_image returns zeros for idle/nothing when no landmarks detected."""
-    from scripts import extract_landmarks
+    from scripts.data import extract_landmarks
 
     class MockDetector:
         def detect(self, mp_image):

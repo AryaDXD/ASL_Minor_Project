@@ -17,6 +17,7 @@ export interface UsePushToSignOptions {
   confidenceThreshold: number;
   classifyClip: (payload: ClassifyClipPayload) => boolean;
   vocabResult?: VocabClassificationResult | null;
+  vocabError?: string | null;
 }
 
 export interface UsePushToSignReturn {
@@ -60,6 +61,7 @@ export function usePushToSign(options: UsePushToSignOptions): UsePushToSignRetur
     confidenceThreshold,
     classifyClip,
     vocabResult,
+    vocabError,
   } = options;
 
   const [status, setStatus] = useState<PushToSignStatus>('idle');
@@ -91,7 +93,7 @@ export function usePushToSign(options: UsePushToSignOptions): UsePushToSignRetur
   }, []);
 
   const startRecording = useCallback(() => {
-    if (!enabledRef.current || statusRef.current === 'recording') {
+    if (!enabledRef.current || statusRef.current !== 'idle') {
       return;
     }
     framesRef.current = [];
@@ -136,7 +138,15 @@ export function usePushToSign(options: UsePushToSignOptions): UsePushToSignRetur
       return;
     }
 
-    const trajectory = prepareClipTrajectory(frames, anchors);
+    let trajectory: Float32Array;
+    try {
+      trajectory = prepareClipTrajectory(frames, anchors);
+    } catch {
+      statusRef.current = 'idle';
+      setStatus('idle');
+      setLocalResult(createLocalRejectionResult('insufficient_hands'));
+      return;
+    }
     statusRef.current = 'evaluating';
     setStatus('evaluating');
 
@@ -176,13 +186,13 @@ export function usePushToSign(options: UsePushToSignOptions): UsePushToSignRetur
     }
   }, [enabled, normalizedTensor, handAnchors, cancelRecording, stopAndClassify]);
 
-  // Transition evaluating -> idle when worker emits a new vocabResult
+  // Transition evaluating -> idle when worker emits a new vocabResult or vocabError
   useEffect(() => {
-    if (vocabResult && statusRef.current === 'evaluating') {
+    if ((vocabResult || vocabError) && statusRef.current === 'evaluating') {
       statusRef.current = 'idle';
       setStatus('idle');
     }
-  }, [vocabResult]);
+  }, [vocabResult, vocabError]);
 
   // Focus-guarded Spacebar hold-to-sign + window.blur cancellation
   useEffect(() => {

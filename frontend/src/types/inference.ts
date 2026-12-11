@@ -86,6 +86,7 @@ export type WorkerOutMessage =
   | {
       type: 'ERROR';
       error: string;
+      scope?: 'static' | 'vocab';
     };
 
 export const DEFAULT_SENSITIVITY_THRESHOLD = 0.70;
