@@ -45,6 +45,7 @@ import { PushToSignButton } from './components/PushToSignButton';
 import { VocabularyCard } from './components/VocabularyCard';
 import { TokenStreamPanel } from './components/TokenStreamPanel';
 import { InterpretationPanel } from './components/InterpretationPanel';
+import { SignReferenceCard } from './components/SignReferenceCard';
 
 export const App: React.FC = () => {
   const {
@@ -457,6 +458,8 @@ export const App: React.FC = () => {
               disabled={cameraStatus === 'requesting'}
             />
           </div>
+
+          <SignReferenceCard mode={recognitionMode} />
         </section>
 
         {/* Right Column: Mode Switcher, Live Recognition / Vocabulary Stack & Inspector (5 cols) */}

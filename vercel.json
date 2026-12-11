@@ -9,7 +9,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|assets/|models/|wasm/).*)",
+      "source": "/((?!api/|assets/|models/|wasm/|references/).*)",
       "destination": "/index.html"
     }
   ],
