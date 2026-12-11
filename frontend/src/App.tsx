@@ -46,6 +46,7 @@ import { VocabularyCard } from './components/VocabularyCard';
 import { TokenStreamPanel } from './components/TokenStreamPanel';
 import { InterpretationPanel } from './components/InterpretationPanel';
 import { SignReferenceCard } from './components/SignReferenceCard';
+import { UseCasesSection } from './components/UseCasesSection';
 
 export const App: React.FC = () => {
   const {
@@ -359,7 +360,7 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Responsive Grid */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Camera Feed & Video Controls (7 cols) */}
         <section className="lg:col-span-7 flex flex-col space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -696,7 +697,7 @@ export const App: React.FC = () => {
       {/* Full-Width Token Stream Review & AI Interpretation Workspace */}
       <section
         aria-label="Token Stream Review and AI Interpretation"
-        className="max-w-7xl w-full mx-auto px-6 pb-8 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6"
+        className="w-full px-4 sm:px-6 lg:px-8 pb-6 mt-4 grid grid-cols-1 lg:grid-cols-12 gap-6"
       >
         <div className="lg:col-span-6">
           <TokenStreamPanel
@@ -728,6 +729,8 @@ export const App: React.FC = () => {
           />
         </div>
       </section>
+
+      <UseCasesSection />
     </div>
   );
 };
